@@ -60,6 +60,7 @@ func ParseFlags() MainFlags {
 	installService := passedFlags.Bool("install-service", false, "Installs Gokapi as a systemd service")
 	uninstallService := passedFlags.Bool("uninstall-service", false, "Uninstalls the Gokapi systemd service")
 	deploymentPassword := passedFlags.String("deployment-password", "", "Sets a new password. This should only be used for non-interactive deployment")
+	resetTotp := passedFlags.String("reset-totp", "", "Reset TOTP for an existing account (server must be stopped)")
 
 	passedFlags.Usage = showUsage(passedFlags, aliases)
 	err := passedFlags.Parse(os.Args[1:])
@@ -83,6 +84,7 @@ func ParseFlags() MainFlags {
 		InstallService:     *installService,
 		UninstallService:   *uninstallService,
 		DeploymentPassword: *deploymentPassword,
+		ResetTotp:           *resetTotp,
 	}
 	result.setBoolValues()
 	return result
@@ -187,6 +189,7 @@ type MainFlags struct {
 	DataDir            string
 	DatabaseUrl        string
 	DeploymentPassword string
+	ResetTotp           string
 	ShowVersion        bool
 	Reconfigure        bool
 	CreateSsl          bool

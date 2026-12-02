@@ -60,7 +60,12 @@
                         <tbody id="usertable">
 {{ range .Users }}
                             <tr id="row-{{ .User.Id }}">
-                                <td>{{ .User.Name }}</td>
+                                <td>{{ .User.Name }}
+                                    {{ if $.IsInternalAuth }}
+                                    <span class="badge {{if eq .TotpStatus "Enabled"}}bg-success{{else}}bg-secondary{{end}}" title="Two-factor authentication">TOTP: {{ .TotpStatus }}</span>
+                                    {{ if .CanResetTotp }}<a class="btn btn-outline-light btn-sm" href="./account/security?reset={{ .User.Id }}">Reset TOTP</a>{{ end }}
+                                    {{ end }}
+                                </td>
                                 <td  id="userlevel_{{ .User.Id }}">{{ .User.GetReadableUserLevel }}</td>
             			<td><span id="cell-lastonline-{{ .User.Id }}"></span></td>
 				   <script>insertLastOnlineDate({{ .User.LastOnline }}, "cell-lastonline-{{ .User.Id }}");</script>

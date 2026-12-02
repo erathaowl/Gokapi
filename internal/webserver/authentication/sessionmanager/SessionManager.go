@@ -6,7 +6,10 @@ Manages the sessions for the admin user or to access password-protected files
 
 import (
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/forceu/gokapi/internal/configuration"
 
 	"github.com/forceu/gokapi/internal/configuration/database"
 	"github.com/forceu/gokapi/internal/helper"
@@ -51,7 +54,15 @@ func IsValidSession(w http.ResponseWriter, r *http.Request, isOauth bool, OAuthR
 					database.DeleteSession(sessionId)
 					return models.User{}, false
 				}
-				return user, useSession(w, sessionId, session, isOauth, OAuthRecheckInterval, user)
+				generation := ""
+				if !isOauth {
+					if !GenerationMatches(r, user.Id) {
+						database.DeleteSession(sessionId)
+						return models.User{}, false
+					}
+					generation = cookieGeneration(sessionString)
+				}
+				return user, useSession(w, sessionId, session, isOauth, OAuthRecheckInterval, user, generation)
 			}
 		}
 	}
@@ -62,13 +73,13 @@ func IsValidSession(w http.ResponseWriter, r *http.Request, isOauth bool, OAuthR
 // if it has been used for more than an hour to limit session hijacking
 // Returns true if session is still valid
 // Returns false if session is invalid (and deletes it)
-func useSession(w http.ResponseWriter, id string, session models.Session, isOauth bool, OAuthRecheckInterval int, user models.User) bool {
+func useSession(w http.ResponseWriter, id string, session models.Session, isOauth bool, OAuthRecheckInterval int, user models.User, generation string) bool {
 	if hasSessionExpired(session, user, isOauth) {
 		database.DeleteSession(id)
 		return false
 	}
 	if session.RenewAt < time.Now().Unix() {
-		CreateSession(w, isOauth, OAuthRecheckInterval, session.UserId, session.Expiry)
+		createSession(w, isOauth, OAuthRecheckInterval, session.UserId, session.Expiry, generation)
 		database.DeleteSession(id)
 	}
 	go database.UpdateUserLastOnline(user.Id)
@@ -95,6 +106,34 @@ func hasSessionExpired(session models.Session, user models.User, isOauth bool) b
 
 // CreateSession creates a new session - called after login with correct username / password or other successful authentication method
 func CreateSession(w http.ResponseWriter, isOauth bool, OAuthRecheckInterval, userId int, forcedExpiry int64) {
+	createSession(w, isOauth, OAuthRecheckInterval, userId, forcedExpiry, "")
+}
+
+// CreateSessionForGeneration must only be called after complete local authentication.
+func CreateSessionForGeneration(w http.ResponseWriter, userId int, generation string) {
+	createSession(w, false, 0, userId, 0, generation)
+}
+
+func cookieGeneration(token string) string {
+	generation, _, found := strings.Cut(token, ".")
+	if !found {
+		return ""
+	}
+	return generation
+}
+
+// GenerationMatches invalidates cookies from before an MFA enrollment, reset or
+// recovery-code regeneration, including a concurrent session rotation.
+func GenerationMatches(r *http.Request, userId int) bool {
+	cookie, err := r.Cookie("session_token")
+	if err != nil || cookie.Value == "" {
+		return false
+	}
+	state, err := database.GetTotp(userId)
+	return err == nil && cookieGeneration(cookie.Value) == state.Generation
+}
+
+func createSession(w http.ResponseWriter, isOauth bool, OAuthRecheckInterval, userId int, forcedExpiry int64, generation string) {
 	renewAt := time.Now().Add(renewalTime)
 	timeExpiry := time.Now().Add(sessionLifetime)
 	timeMaxLife := time.Now().Add(forceLoginAfter)
@@ -113,6 +152,9 @@ func CreateSession(w http.ResponseWriter, isOauth bool, OAuthRecheckInterval, us
 	}
 
 	sessionString := helper.GenerateRandomString(lengthSessionId)
+	if generation != "" {
+		sessionString = generation + "." + sessionString
+	}
 	database.SaveSession(helper.Sha256Sum(sessionString), models.Session{
 		RenewAt:    renewAt.Unix(),
 		ValidUntil: timeExpiry.Unix(),
@@ -137,6 +179,8 @@ func writeSessionCookie(w http.ResponseWriter, sessionString string, expiry time
 		Name:     "session_token",
 		Value:    sessionString,
 		Expires:  expiry,
+		Path:     "/",
+		Secure:   configuration.UsesHttps(),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	}

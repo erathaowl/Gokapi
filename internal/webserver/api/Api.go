@@ -1015,6 +1015,9 @@ func apiResetPassword(w http.ResponseWriter, r requestParser, user models.User, 
 	if !ok {
 		panic("invalid parameter passed")
 	}
+	id := strconv.Itoa(request.Id)
+	apimutex.Lock(apimutex.TypeUser, id)
+	defer apimutex.Unlock(apimutex.TypeUser, id)
 	userToEdit, ok := isValidUserForEditing(w, request.Id)
 	if !ok {
 		return
@@ -1048,6 +1051,9 @@ func apiDeleteUser(w http.ResponseWriter, r requestParser, user models.User, _ m
 	if !ok {
 		panic("invalid parameter passed")
 	}
+	id := strconv.Itoa(request.Id)
+	apimutex.Lock(apimutex.TypeUser, id)
+	defer apimutex.Unlock(apimutex.TypeUser, id)
 	userToDelete, ok := isValidUserForEditing(w, request.Id)
 	if !ok {
 		return

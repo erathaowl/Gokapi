@@ -18,6 +18,8 @@ const cookieName = "gokapi_csrf"
 const (
 	TypeLogin    = iota
 	TypeApiToken // currently not used
+	TypeTotpLogin
+	TypeTotpSettings
 )
 
 type csrfToken struct {

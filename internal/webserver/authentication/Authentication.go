@@ -10,6 +10,9 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"strconv"
+
+	"github.com/forceu/gokapi/internal/webserver/api/mutex/apimutex"
 
 	"github.com/forceu/gokapi/internal/configuration"
 	"github.com/forceu/gokapi/internal/configuration/database"
@@ -318,6 +321,14 @@ func IsCorrectUsernameAndPassword(r *http.Request, username, password, userCsrfT
 	}
 	user, ok := database.GetUserByName(username)
 	if !ok {
+		doDummyHash()
+		return models.User{}, false, true
+	}
+	id := strconv.Itoa(user.Id)
+	apimutex.Lock(apimutex.TypeUser, id)
+	defer apimutex.Unlock(apimutex.TypeUser, id)
+	user, ok = database.GetUser(user.Id)
+	if !ok || !strings.EqualFold(user.Name, username) {
 		doDummyHash()
 		return models.User{}, false, true
 	}
