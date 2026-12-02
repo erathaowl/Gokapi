@@ -58,12 +58,15 @@ This fork builds Gokapi from [upstream](https://github.com/Forceu/Gokapi), appli
 | `latest` | Same image as `upstream` | Automatically on new upstream releases |
 | `dev` | Current upstream `master` on manual builds, or the merged fork `master` commit after a PR merge | Manual workflow runs and merges into fork `master` |
 | `master` | Same image as `dev` | Only when enabled during a manual workflow run |
+| `vX.Y.Z-fork` | Versioned fork commit | When a pull request changes `FORK_VERSION` |
 
 The `dev` and optional `master` tags are development builds. Stable release images start with upstream `v2.2.5`, since the patch targets Gokapi 2.2.5-dev. GHCR tags become available after their first successful build and publication.
 
-Each successfully published stable version also gets a [GitHub Release](https://github.com/erathaowl/Gokapi/releases) named `vX.Y.Z-custom`. Its source tag references a patched snapshot of that upstream release, and the release notes record the matching Docker image digest. Development builds do not create GitHub Releases.
+Each successfully published stable version also gets a [GitHub Release](https://github.com/erathaowl/Gokapi/releases) named `vX.Y.Z-custom`. Its source tag references a patched snapshot of that upstream release, and the release notes record the matching Docker image digest. Manual development builds do not create GitHub Releases. Versioned fork releases are described below.
 
 Merging a pull request into this fork's `master` automatically rebuilds and publishes `dev` from the merged commit. This event does not update the optional `master` tag. Closing an unmerged PR does not publish an image.
+
+The fork release version is tracked separately in `FORK_VERSION`. A pull request that changes this version publishes the tested fork image as `vX.Y.Z-fork` and creates a GitHub Release pointing at the merged commit. For the file-preview release, use `ghcr.io/erathaowl/gokapi:v2.3.0-fork`. The upstream release aliases `latest` and `upstream` remain unchanged.
 
 To build and publish from upstream `master`, open [Build custom Gokapi images](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml), select **Run workflow**, set **upstream_ref** to `master`, and optionally enable **tag_master**. Leave `upstream_ref` empty to check the latest upstream release.
 

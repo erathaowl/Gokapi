@@ -235,6 +235,83 @@ jobs:
             "${tags[@]}" \
             --push upstream
 
+      - name: Publish fork release
+        if: steps.resolve.outputs.source == 'fork' && steps.existing.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.existing.outputs.image }}
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+
+          # Only a PR that changes the fork version creates a versioned release.
+          if [[ ! -f FORK_VERSION ]] || git diff --quiet HEAD^1 HEAD -- FORK_VERSION; then
+            exit 0
+          fi
+
+          version="$(cat FORK_VERSION)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::FORK_VERSION must contain a semantic version."
+            exit 1
+          fi
+
+          tag="v$version-fork"
+          source_commit="$(git rev-parse HEAD)"
+
+          # Bind the release version to the exact merged commit without moving master.
+          existing_tag="$(git ls-remote origin "refs/tags/$tag")"
+          if [[ -n "$existing_tag" ]]; then
+            git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+            if [[ "$(git rev-parse "$tag^{commit}")" != "$source_commit" ]]; then
+              echo "::error::Fork release tag $tag already points to a different commit."
+              exit 1
+            fi
+          else
+            if docker buildx imagetools inspect "$IMAGE:$tag" >/dev/null 2>&1; then
+              echo "::error::The versioned image already exists without a corresponding Git tag."
+              exit 1
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$tag" -f sha="$source_commit" >/dev/null
+          fi
+
+          # Reuse an existing versioned image on retries instead of moving its tag.
+          if ! docker buildx imagetools inspect "$IMAGE:$tag" >/dev/null 2>&1; then
+            dev_digest="$(docker buildx imagetools inspect "$IMAGE:dev" | awk '/^Digest:/ && !found {print $2; found=1}')"
+            if [[ ! "$dev_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::Unable to identify the published development image."
+              exit 1
+            fi
+            docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE@$dev_digest"
+          fi
+
+          digest="$(docker buildx imagetools inspect "$IMAGE:$tag" | awk '/^Digest:/ && !found {print $2; found=1}')"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Unable to identify the published fork image."
+            exit 1
+          fi
+
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            {
+              echo "Gokapi fork version $version."
+              echo
+              echo "- Configurable upload defaults."
+              echo "- Browser previews for images, text, Markdown, PDF, audio and video."
+              echo "- Source commit: $source_commit"
+              echo "- Docker image: $IMAGE:$tag"
+              echo "- Docker digest: $digest"
+              echo "- Platforms: linux/amd64, linux/arm64"
+              echo
+              echo "Pull the versioned image with: docker pull $IMAGE:$tag"
+            } > "$RUNNER_TEMP/fork-release-notes.md"
+
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "Gokapi $version (fork)" \
+              --notes-file "$RUNNER_TEMP/fork-release-notes.md" --latest
+          fi
+
+          echo "Published fork release $tag ($digest)." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Update moving release tags
         if: steps.resolve.outputs.run == 'true' && steps.resolve.outputs.mode == 'release' && steps.resolve.outputs.latest == 'true'
         env:
