@@ -161,6 +161,12 @@ jobs:
         run: |
           set -euo pipefail
           git apply --3way "$GITHUB_WORKSPACE/patches/upload-defaults.patch"
+          git apply --3way "$GITHUB_WORKSPACE/patches/file-preview.patch"
+          cp "$GITHUB_WORKSPACE/internal/webserver/web/static/js/file_preview.js" internal/webserver/web/static/js/file_preview.js
+
+      - name: Test file previews
+        if: steps.resolve.outputs.run == 'true' && (steps.existing.outputs.skip != 'true' || steps.release_state.outputs.missing == 'true')
+        run: node --test tests/file_preview.test.cjs
 
       - name: Set up Go
         if: steps.resolve.outputs.run == 'true' && (steps.existing.outputs.skip != 'true' || steps.release_state.outputs.missing == 'true')

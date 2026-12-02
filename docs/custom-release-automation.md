@@ -47,6 +47,10 @@ Example: upstream `v2.2.5` produces `ghcr.io/erathaowl/gokapi:v2.2.5` and the fo
 
 GitHub Actions uses `GITHUB_TOKEN` with `packages: write` and `issues: write`; Docker Hub credentials are not needed. To allow pulls without authentication, make the GitHub Container Registry package public after its first publication.
 
+## File preview customization
+
+The preview UI is maintained in `internal/webserver/web/static/js/file_preview.js` and uses the existing authenticated download endpoint. Upstream-based image builds apply `patches/file-preview.patch` for the download view/template changes and copy the canonical JavaScript asset from the fork. Builds from the fork already contain these changes. Run `node --test tests/file_preview.test.cjs` to validate format selection, download response checks and safe Markdown rendering. Keep the patch synchronized if upstream changes the public download page.
+
 ## Local verification
 
 From a clean checkout of the relevant upstream commit or tag, apply the patch and run the tests:

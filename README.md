@@ -41,9 +41,15 @@ environment:
 
 The defaults are 1 download and 14 days when the variables are unset. Set either variable to `0` for an unlimited number of downloads or no expiration. These values apply to uploads through the web interface and API requests that omit the corresponding parameter. Explicit upload limits take precedence, and the web interface keeps any existing preferences stored in the browser.
 
+## File previews
+
+The public download page includes an optional **Preview** button for images, plain text, Markdown, PDF, audio and video. Previews are rendered locally in the browser; media and PDF previews use the browser's native support. Text and Markdown previews are limited to 1 MiB, and image, PDF and media previews to 128 MiB. Markdown supports common formatting, lists, tables and code blocks; raw HTML and remote images are not executed or loaded.
+
+Opening a preview counts as one download. The **Save file** button then saves the already loaded bytes without using another download. Existing password and expiry checks still apply. Files requiring client-side decryption are not previewed; their existing encrypted download flow remains unchanged. Object-storage previews require CORS to permit the download request. Unsupported formats or codecs can still be downloaded normally.
+
 ## Custom Docker images
 
-This fork builds Gokapi from [upstream](https://github.com/Forceu/Gokapi), applies the upload-default patch, and publishes Linux AMD64/ARM64 images to GHCR.
+This fork builds Gokapi from [upstream](https://github.com/Forceu/Gokapi), applies the upload-default and file-preview customizations, and publishes Linux AMD64/ARM64 images to GHCR.
 
 | Tag | Source | Updated |
 | --- | --- | --- |
