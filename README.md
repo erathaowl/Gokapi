@@ -5,7 +5,7 @@
 [![Coverage](https://img.shields.io/badge/Go%20Coverage-83%25-brightgreen.svg?longCache=true&style=flat)](https://github.com/jpoles1/gopherbadger)
 [![Custom image build](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml/badge.svg)](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml)
 
-This is a customized fork of [Forceu/Gokapi](https://github.com/Forceu/Gokapi), adding configurable default upload limits and automated Docker images in [GitHub Container Registry](https://github.com/erathaowl/Gokapi/pkgs/container/gokapi).
+This is a customized fork of [Forceu/Gokapi](https://github.com/Forceu/Gokapi), adding configurable upload limits, file previews, TOTP authentication and automated Docker images in [GitHub Container Registry](https://github.com/erathaowl/Gokapi/pkgs/container/gokapi).
 
 **Gokapi** is a modern, self-hosted alternative to Firefox Send that puts you in control of your file sharing. Built with Go, it combines simplicity with powerful features like automatic file expiration, end-to-end encryption, and flexible cloud storage support.
 
@@ -47,30 +47,30 @@ The public download page includes an optional **Preview** button for images, pla
 
 Opening a preview counts as one download. The **Save file** button then saves the already loaded bytes without using another download. Existing password and expiry checks still apply. Files requiring client-side decryption are not previewed; their existing encrypted download flow remains unchanged. Object-storage previews require CORS to permit the download request. Unsupported formats or codecs can still be downloaded normally.
 
+## Two-factor authentication (TOTP)
+
+With internal username/password authentication and a configured HTTPS server URL, each user can enable TOTP under **Security**. Scan the QR code with a standard authenticator, confirm one code, and store the ten single-use recovery codes securely. Subsequent logins require the password and a valid authenticator or recovery code. Changing MFA settings revokes previous sessions and temporary API tokens; permanent API keys and public file shares are unaffected.
+
+TOTP credentials are encrypted and persisted in SQLite or Redis. Back up the database together with the private `totp.key` file in the persistent configuration directory. See [TOTP setup, recovery and operational precautions](docs/totp.md).
+
 ## Custom Docker images
 
-This fork builds Gokapi from [upstream](https://github.com/Forceu/Gokapi), applies the upload-default and file-preview customizations, and publishes Linux AMD64/ARM64 images to GHCR.
+The workflow builds the selected branch of this fork, including all its customizations, and publishes Linux AMD64/ARM64 images to GHCR after tests pass.
 
-| Tag | Source | Updated |
-| --- | --- | --- |
-| `vX.Y.Z` | Exact upstream release | Once, when a compatible release is available |
-| `upstream` | Latest compatible upstream release | Automatically on new upstream releases |
-| `latest` | Same image as `upstream` | Automatically on new upstream releases |
-| `dev` | Current upstream `master` on manual builds, or the merged fork `master` commit after a PR merge | Manual workflow runs and merges into fork `master` |
-| `master` | Same image as `dev` | Only when enabled during a manual workflow run |
-| `vX.Y.Z-fork` | Versioned fork commit | On a push to `master` changing `FORK_VERSION` |
+| Build | Tags |
+| --- | --- |
+| `master` (push, nightly or manual without custom tag) | `latest`, `2.4.0` (current `FORK_VERSION`), `dev`, `master` |
+| First successful master build of a new fork version | Immutable `v2.4.0-fork` and matching GitHub Release, in addition to the moving tags |
+| Other branch, e.g. `feature/totp` | `feature-totp` |
+| Manual run with `tag=testing` | `testing` only |
 
-The `dev` and optional `master` tags are development builds. Stable release images start with upstream `v2.2.5`, since the patch targets Gokapi 2.2.5-dev. GHCR tags become available after their first successful build and publication.
+`latest` always follows tested fork master. The numeric version tag follows master at the current fork version; the `vX.Y.Z-fork` image and GitHub source tag remain immutable. The fork version is independent of the upstream application version displayed by Gokapi. Branch names are sanitized to valid Docker tags. Stable aliases and release tags cannot be overwritten by non-master builds.
 
-Each successfully published stable version also gets a [GitHub Release](https://github.com/erathaowl/Gokapi/releases) named `vX.Y.Z-custom`. Its source tag references a patched snapshot of that upstream release, and the release notes record the matching Docker image digest. Manual development builds do not create GitHub Releases. Versioned fork releases are described below.
+Open [Build custom Gokapi images](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml), select the desired branch and optionally specify a Docker tag. Leave the input empty for the default tags.
 
-Merging a pull request into this fork's `master` automatically rebuilds and publishes `dev` from the merged commit. This event does not update the optional `master` tag. Closing an unmerged PR does not publish an image.
+Nightly upstream synchronization remains separate. Direct builds of upstream-only source have been retired so the production tag cannot lose fork authentication features. Historical images without TOTP must not be used once MFA is enabled.
 
-The fork release version is tracked separately in `FORK_VERSION`. A push to `master` that changes this version or the release workflow publishes the tested fork image as `vX.Y.Z-fork` and creates a GitHub Release pointing at the merged commit. For the file-preview release, use `ghcr.io/erathaowl/gokapi:v2.3.0-fork`. The upstream release aliases `latest` and `upstream` remain unchanged.
-
-To build and publish from upstream `master`, open [Build custom Gokapi images](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml), select **Run workflow**, set **upstream_ref** to `master`, and optionally enable **tag_master**. Leave `upstream_ref` empty to check the latest upstream release.
-
-The GitHub Container Registry package may need to be [made public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) to allow unauthenticated pulls. See [automation details](docs/custom-release-automation.md).
+See [automation details](docs/custom-release-automation.md) and [GitHub Releases](https://github.com/erathaowl/Gokapi/releases).
 
 ## Getting Started
 
@@ -81,7 +81,7 @@ You can deploy Gokapi in seconds using Docker or directly on your system.
 
 **Want to give it a try?**
 
-Start this customized Gokapi image with Docker after publishing the `dev` image:
+Start this customized Gokapi image with Docker using the `latest` image:
 
 ```bash
 docker run --rm \
@@ -90,7 +90,7 @@ docker run --rm \
   -v gokapi-config:/app/config \
   -p 127.0.0.1:53842:53842 \
   -e TZ=UTC \
-  ghcr.io/erathaowl/gokapi:dev
+  ghcr.io/erathaowl/gokapi:latest
 ```
 
 Then visit ``http://localhost:53842/setup`` and follow the setup wizard.
