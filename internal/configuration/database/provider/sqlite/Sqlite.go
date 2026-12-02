@@ -26,7 +26,14 @@ const DatabaseSchemeVersion = 16
 
 // New returns an instance
 func New(dbConfig models.DbConnection) (DatabaseProvider, error) {
-	return DatabaseProvider{}.init(dbConfig)
+	p, err := DatabaseProvider{}.init(dbConfig)
+	if err != nil {
+		return p, err
+	}
+	if err = p.initTotp(); err != nil {
+		p.Close()
+	}
+	return p, err
 }
 
 // GetType returns 0, for being a Sqlite interface
