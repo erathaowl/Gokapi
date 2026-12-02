@@ -11,6 +11,8 @@ jobs:
     steps:
       - name: checkout code
         uses: actions/checkout@v4
+      - name: Test file previews
+        run: node --test tests/file_preview.test.cjs
       - uses: actions/setup-go@v2
         with:
           go-version: '^1.20'

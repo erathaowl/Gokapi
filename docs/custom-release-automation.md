@@ -36,16 +36,26 @@ For each successfully published stable upstream version `vX.Y.Z`, the workflow c
 
 - The workflow commits the applied patch and generated assets in an isolated checkout of the upstream release. The tag points to this patched source snapshot, not to the fork's moving `master` branch.
 - Release notes include the upstream release link, source commit SHA, GHCR image and digest, supported platforms, and configurable upload defaults.
-- Development builds triggered manually from `master` or by merging a pull request publish Docker images only; they never create GitHub Releases.
+- Manual development builds publish Docker images only. Pull-request merge builds also create a separate fork release if `FORK_VERSION` changes.
 - When the Docker tag already exists but the GitHub Release is absent, the workflow reconstructs and tags the patched snapshot and creates the missing Release without rebuilding the image.
 - Reruns leave existing GitHub Releases unchanged. If the target Git tag exists but its source tree differs from the newly prepared snapshot, the workflow fails instead of silently changing the tag.
 - Creating source tags and releases requires `contents: write` on the workflow's `GITHUB_TOKEN` and permission to push tags to the fork.
 
 Example: upstream `v2.2.5` produces `ghcr.io/erathaowl/gokapi:v2.2.5` and the fork release/tag `v2.2.5-custom`.
 
+## Versioned fork releases
+
+`FORK_VERSION` contains the independent semantic version of this fork. A pull request that changes it triggers a versioned release after the regular merge build and its tests succeed. The image is published as `vX.Y.Z-fork`, reusing the multi-platform development manifest, and the GitHub Release points to the exact merged commit. Existing fork version tags and images are not overwritten on reruns. This versioning does not modify the underlying upstream application version or move the `latest` and `upstream` image aliases.
+
+The first version, `2.3.0`, introduces file previews and is available as `ghcr.io/erathaowl/gokapi:v2.3.0-fork` once the release workflow succeeds.
+
 ## Authentication
 
 GitHub Actions uses `GITHUB_TOKEN` with `packages: write` and `issues: write`; Docker Hub credentials are not needed. To allow pulls without authentication, make the GitHub Container Registry package public after its first publication.
+
+## File preview customization
+
+The preview UI is maintained in `internal/webserver/web/static/js/file_preview.js` and uses the existing authenticated download endpoint. Upstream-based image builds apply `patches/file-preview.patch` for the download view/template changes and copy the canonical JavaScript asset from the fork. Builds from the fork already contain these changes. Run `node --test tests/file_preview.test.cjs` to validate format selection, download response checks and safe Markdown rendering. Keep the patch synchronized if upstream changes the public download page.
 
 ## Local verification
 

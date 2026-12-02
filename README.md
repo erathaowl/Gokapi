@@ -41,9 +41,15 @@ environment:
 
 The defaults are 1 download and 14 days when the variables are unset. Set either variable to `0` for an unlimited number of downloads or no expiration. These values apply to uploads through the web interface and API requests that omit the corresponding parameter. Explicit upload limits take precedence, and the web interface keeps any existing preferences stored in the browser.
 
+## File previews
+
+The public download page includes an optional **Preview** button for images, plain text, Markdown, PDF, audio and video. Previews are rendered locally in the browser; media and PDF previews use the browser's native support. Text and Markdown previews are limited to 1 MiB, and image, PDF and media previews to 128 MiB. Markdown supports common formatting, lists, tables and code blocks; raw HTML and remote images are not executed or loaded.
+
+Opening a preview counts as one download. The **Save file** button then saves the already loaded bytes without using another download. Existing password and expiry checks still apply. Files requiring client-side decryption are not previewed; their existing encrypted download flow remains unchanged. Object-storage previews require CORS to permit the download request. Unsupported formats or codecs can still be downloaded normally.
+
 ## Custom Docker images
 
-This fork builds Gokapi from [upstream](https://github.com/Forceu/Gokapi), applies the upload-default patch, and publishes Linux AMD64/ARM64 images to GHCR.
+This fork builds Gokapi from [upstream](https://github.com/Forceu/Gokapi), applies the upload-default and file-preview customizations, and publishes Linux AMD64/ARM64 images to GHCR.
 
 | Tag | Source | Updated |
 | --- | --- | --- |
@@ -52,12 +58,15 @@ This fork builds Gokapi from [upstream](https://github.com/Forceu/Gokapi), appli
 | `latest` | Same image as `upstream` | Automatically on new upstream releases |
 | `dev` | Current upstream `master` on manual builds, or the merged fork `master` commit after a PR merge | Manual workflow runs and merges into fork `master` |
 | `master` | Same image as `dev` | Only when enabled during a manual workflow run |
+| `vX.Y.Z-fork` | Versioned fork commit | When a pull request changes `FORK_VERSION` |
 
 The `dev` and optional `master` tags are development builds. Stable release images start with upstream `v2.2.5`, since the patch targets Gokapi 2.2.5-dev. GHCR tags become available after their first successful build and publication.
 
-Each successfully published stable version also gets a [GitHub Release](https://github.com/erathaowl/Gokapi/releases) named `vX.Y.Z-custom`. Its source tag references a patched snapshot of that upstream release, and the release notes record the matching Docker image digest. Development builds do not create GitHub Releases.
+Each successfully published stable version also gets a [GitHub Release](https://github.com/erathaowl/Gokapi/releases) named `vX.Y.Z-custom`. Its source tag references a patched snapshot of that upstream release, and the release notes record the matching Docker image digest. Manual development builds do not create GitHub Releases. Versioned fork releases are described below.
 
 Merging a pull request into this fork's `master` automatically rebuilds and publishes `dev` from the merged commit. This event does not update the optional `master` tag. Closing an unmerged PR does not publish an image.
+
+The fork release version is tracked separately in `FORK_VERSION`. A pull request that changes this version publishes the tested fork image as `vX.Y.Z-fork` and creates a GitHub Release pointing at the merged commit. For the file-preview release, use `ghcr.io/erathaowl/gokapi:v2.3.0-fork`. The upstream release aliases `latest` and `upstream` remain unchanged.
 
 To build and publish from upstream `master`, open [Build custom Gokapi images](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml), select **Run workflow**, set **upstream_ref** to `master`, and optionally enable **tag_master**. Leave `upstream_ref` empty to check the latest upstream release.
 

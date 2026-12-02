@@ -579,6 +579,8 @@ func showDownload(w http.ResponseWriter, r *http.Request) {
 	view := DownloadView{
 		Name:               file.Name,
 		Size:               file.Size,
+		SizeBytes:          file.SizeBytes,
+		ContentType:        file.ContentType,
 		Id:                 file.Id,
 		IsDownloadView:     true,
 		EndToEndEncryption: file.Encryption.IsEndToEndEncrypted,
@@ -735,6 +737,8 @@ func showE2ESetup(w http.ResponseWriter, r *http.Request) {
 type DownloadView struct {
 	Name                 string
 	Size                 string
+	SizeBytes            int64
+	ContentType          string
 	Id                   string
 	Cipher               string
 	PublicName           string
