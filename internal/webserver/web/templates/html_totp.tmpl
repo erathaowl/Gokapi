@@ -1,0 +1,170 @@
+{{define "mfa_header"}}<!doctype html>
+<html lang="en" class="h-100">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <base href="{{.BaseHref}}">
+    <title>{{.PublicName}}: Account Security</title>
+    <link href="./assets/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="./css/min/gokapi.min.{{template "css_main"}}.css" rel="stylesheet">
+    <link href="./assets/dist/icons/bootstrap-icons.min.css" rel="stylesheet">
+</head>
+<body class="bg-dark text-white">
+<main class="container py-4">
+    <h1 class="text-center mb-4">{{.PublicName}}</h1>
+{{end}}
+
+{{define "mfa_footer"}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "totp_login"}}{{template "mfa_header" .}}
+<div class="card bg-dark border-secondary mx-auto text-start" style="max-width: 28rem;">
+    <div class="card-body p-4">
+        <h3 class="card-title"><i class="bi bi-shield-lock"></i> Two-factor authentication</h3>
+        <p>Enter the six-digit code from your authenticator app or one of your recovery codes.</p>
+        {{if .Error}}<div class="alert alert-danger" role="alert">{{.Error}}</div>{{end}}
+        <form method="post" action="./login/totp">
+            <label for="code" class="form-label">Verification code</label>
+            <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="64" required autofocus class="form-control mb-2">
+            <button type="button" class="btn btn-link btn-sm p-0 mb-3" id="recovery-toggle">Use a recovery code</button>
+            <input type="hidden" name="csrf-token" value="{{.CsrfToken}}">
+            <button class="btn btn-primary w-100" type="submit">Verify</button>
+        </form>
+        <p class="small text-white-50 mt-3">{{.Attempts}} attempts remaining.</p>
+        <a href="./login">Back to login</a>
+    </div>
+</div>
+<script>
+document.getElementById("recovery-toggle").addEventListener("click", function () {
+    const code = document.getElementById("code");
+    code.inputMode = code.inputMode === "numeric" ? "text" : "numeric";
+    code.value = "";
+    code.focus();
+    this.textContent = code.inputMode === "numeric" ? "Use a recovery code" : "Use an authenticator code";
+});
+</script>
+{{template "mfa_footer"}}
+{{end}}
+
+{{define "mfa_password"}}
+<label class="form-label">Current password
+    <input type="password" name="password" autocomplete="current-password" required class="form-control">
+</label>
+{{if .Enabled}}
+<label class="form-label">Authenticator or recovery code
+    <input type="text" name="code" autocomplete="one-time-code" maxlength="64" required class="form-control">
+</label>
+{{end}}
+<input type="hidden" name="csrf-token" value="{{.CsrfToken}}">
+{{end}}
+
+{{define "account_security"}}{{template "mfa_header" .}}
+<div class="mx-auto text-start" style="max-width: 46rem;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Account Security</h2>
+        <a href="./admin" class="btn btn-outline-light btn-sm">Back</a>
+    </div>
+    <p class="text-white-50">{{.Username}}</p>
+    {{if .Message}}<div role="alert" class="alert {{if .IsError}}alert-danger{{else}}alert-success{{end}}">{{.Message}}</div>{{end}}
+    {{if .RecoveryCodes}}
+    <section class="card bg-dark border-warning mb-3">
+        <div class="card-body">
+            <h4>Recovery codes</h4>
+            <p>Save these codes in a safe place. They will not be shown again. Each code can be used once, together with your password.</p>
+            <pre id="recovery-codes" class="p-3 border rounded text-white">{{range .RecoveryCodes}}{{.}}
+{{end}}</pre>
+            <button id="copy-codes" class="btn btn-outline-light btn-sm" type="button">Copy</button>
+            <button id="save-codes" class="btn btn-outline-light btn-sm" type="button">Download</button>
+            <span id="copy-status" role="status" class="small"></span>
+        </div>
+    </section>
+    <script>
+    const recoveryText = document.getElementById("recovery-codes").textContent;
+    document.getElementById("copy-codes").addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(recoveryText);
+            document.getElementById("copy-status").textContent = "Copied.";
+        } catch {
+            document.getElementById("copy-status").textContent = "Select the codes to copy them.";
+        }
+    });
+    document.getElementById("save-codes").addEventListener("click", () => {
+        const url = URL.createObjectURL(new Blob([recoveryText], {type:"text/plain"}));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "gokapi-recovery-codes.txt";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    </script>
+    {{end}}
+    <section class="card bg-dark border-secondary mb-3">
+        <div class="card-body">
+            <h4><i class="bi bi-shield-lock"></i> Two-factor authentication
+                {{if .Enabled}}<span class="badge bg-success">Enabled</span>{{else}}<span class="badge bg-secondary">Disabled</span>{{end}}
+            </h4>
+            {{if .Enabled}}
+            <p>{{.RecoveryCount}} unused recovery codes remaining.</p>
+            <details class="mb-3">
+                <summary>Regenerate recovery codes</summary>
+                <form method="post" action="./account/security/totp/recovery/regenerate" class="mt-3 d-grid gap-2">
+                    {{template "mfa_password" .}}
+                    <button class="btn btn-outline-light" type="submit">Replace recovery codes</button>
+                </form>
+            </details>
+            <details>
+                <summary class="text-danger">Disable two-factor authentication</summary>
+                <form method="post" action="./account/security/totp/disable" class="mt-3 d-grid gap-2">
+                    {{template "mfa_password" .}}
+                    <button class="btn btn-outline-danger" type="submit">Disable TOTP</button>
+                </form>
+            </details>
+            {{else if .Secret}}
+            <p>Scan the QR code using your authenticator app, or enter the secret manually.</p>
+            <div id="totp-qr" class="bg-white p-2 d-inline-block mb-3"></div>
+            <p class="small">Manual secret: <code class="text-white text-break">{{.Secret}}</code></p>
+            <p class="small text-white-50">SHA1, six digits, 30 seconds. Setup expires after five minutes.</p>
+            <form method="post" action="./account/security/totp/confirm" class="d-grid gap-2">
+                <label for="confirm-code">Verification code</label>
+                <input id="confirm-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required class="form-control">
+                <input type="hidden" name="csrf-token" value="{{.CsrfToken}}">
+                <button class="btn btn-primary" type="submit">Confirm and enable</button>
+            </form>
+            <script src="./assets/dist/js/qrcode.min.js"></script>
+            <script>
+            new QRCode(document.getElementById("totp-qr"), {text: {{.ProvisioningURI}}, width:200, height:200});
+            </script>
+            {{else}}
+            <p>Protect your account with an authenticator app.</p>
+            <form method="post" action="./account/security/totp/setup" class="d-grid gap-2">
+                {{template "mfa_password" .}}
+                <button class="btn btn-primary" type="submit">Enable TOTP</button>
+            </form>
+            {{end}}
+        </div>
+    </section>
+    {{if .ResetTargets}}
+    <section class="card bg-dark border-secondary">
+        <div class="card-body">
+            <h4>Administrative recovery</h4>
+            <p>Reset TOTP for an account that has lost access to its authenticator and recovery codes.</p>
+            <form method="post" action="./account/security/totp/reset" class="d-grid gap-2">
+                <label for="target">Account</label>
+                <select name="target" id="target" class="form-select" required>
+                    {{range .ResetTargets}}<option value="{{.Id}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>{{end}}
+                </select>
+                {{template "mfa_password" .}}
+                <button class="btn btn-outline-danger" type="submit">Reset selected account's TOTP</button>
+            </form>
+        </div>
+    </section>
+    {{end}}
+</div>
+{{template "mfa_footer"}}
+{{end}}
