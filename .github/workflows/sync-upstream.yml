@@ -67,7 +67,7 @@ jobs:
             unresolved=0
             while IFS= read -r path; do
               case "$path" in
-                README.md|.github/workflows/*)
+                README.md|FORK_VERSION|.github/workflows/*)
                   echo "Keeping fork version of protected file: $path"
                   ;;
                 *)
@@ -86,7 +86,7 @@ jobs:
 
           # Keep fork documentation and workflow files unchanged.
           # This also removes newly introduced upstream workflows.
-          git restore --source=HEAD --staged --worktree -- README.md .github/workflows
+          git restore --source=HEAD --staged --worktree -- README.md FORK_VERSION .github/workflows
 
           if [[ -n "$(git ls-files -u)" ]]; then
             echo "::error::Unresolved merge entries remain."
@@ -96,7 +96,7 @@ jobs:
 
           # Whitespace from upstream is not a merge conflict.
           echo "Upstream changes merged locally: $upstream_sha" >> "$GITHUB_STEP_SUMMARY"
-          echo "Fork README and all existing workflows preserved; new upstream workflows excluded." >> "$GITHUB_STEP_SUMMARY"
+          echo "Fork README, release version and all existing workflows preserved; new upstream workflows excluded." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Go
         if: steps.merge.outputs.changed == 'true'
@@ -122,7 +122,7 @@ jobs:
           set -euo pipefail
 
           # Regeneration must not overwrite fork-only files.
-          git restore --source=HEAD --staged --worktree -- README.md .github/workflows
+          git restore --source=HEAD --staged --worktree -- README.md FORK_VERSION .github/workflows
           git add -u
 
           # Report upstream whitespace problems without blocking a clean merge.

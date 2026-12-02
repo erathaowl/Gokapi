@@ -50,7 +50,7 @@ The separate [sync-upstream.yml](../.github/workflows/sync-upstream.yml) workflo
 
 - It fetches `Forceu/Gokapi:master` and checks whether its commits are already included in the fork's `master`.
 - When updates exist, it attempts a regular Git merge, preserving commit history.
-- `README.md` and the entire `.github/workflows/` directory always remain exactly as they were in the fork. This also excludes new upstream workflows instead of importing or enabling them.
+- `README.md`, `FORK_VERSION` and the entire `.github/workflows/` directory always remain exactly as they were in the fork. This also excludes new upstream workflows instead of importing or enabling them.
 - Conflicts in these protected files are resolved by keeping the fork's version. Any other merge conflict stops synchronization without pushing.
 - Whitespace warnings inherited from upstream are reported without failing the merge; Go test failures and actual merge conflicts remain blocking.
 - A successful merge runs `go generate ./...` and `go test ./... -parallel 8 -count=1 -tags=test,noaws` before writing to `master`.

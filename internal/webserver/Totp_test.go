@@ -255,6 +255,54 @@ func TestTotpLoginEnrollmentAndRecovery(t *testing.T) {
 	if totpResponseCookie(login(), "session_token") == nil {
 		t.Fatal("password-only login failed after authorized disable")
 	}
+
+	// Test actual administrative recovery, including reauthentication of the admin.
+	targetSecret := totp.GenerateSecret()
+	targetState, _, enabled, err := totp.Enroll(user.Id, state.Generation, targetSecret,
+		testTotpCode(targetSecret, time.Now().Unix()/totp.Period), time.Now())
+	if err != nil || !enabled {
+		t.Fatal("target re-enrollment failed", err)
+	}
+	targetSessionRecorder := httptest.NewRecorder()
+	sessionmanager.CreateSessionForGeneration(targetSessionRecorder, user.Id, targetState.Generation)
+	targetSession := totpResponseCookie(targetSessionRecorder, "session_token")
+	targetPending := start()
+
+	database.SaveUser(models.User{Name:"totp-admin-test", Password:configuration.HashPassword(password, false, ""), UserLevel:models.UserLevelAdmin, Permissions:models.UserPermissionAll}, true)
+	admin, ok := database.GetUserByName("totp-admin-test")
+	if !ok {
+		t.Fatal("admin test account missing")
+	}
+	t.Cleanup(func() {
+		totp.RevokeAccess(admin.Id)
+		database.DeleteUser(admin.Id)
+	})
+	adminSecret := totp.GenerateSecret()
+	adminState, adminCodes, enabled, err := totp.Enroll(admin.Id, "", adminSecret,
+		testTotpCode(adminSecret, time.Now().Unix()/totp.Period), time.Now())
+	if err != nil || !enabled {
+		t.Fatal("admin enrollment failed", err)
+	}
+	adminRecorder := httptest.NewRecorder()
+	sessionmanager.CreateSessionForGeneration(adminRecorder, admin.Id, adminState.Generation)
+	adminSession := totpResponseCookie(adminRecorder, "session_token")
+	resetFields := url.Values{"password": {password}, "target": {fmt.Sprint(user.Id)}}
+	rejected := postSettings("/account/security/totp/reset", resetFields, adminSession)
+	if !strings.Contains(rejected.Body.String(), "Invalid or already used verification code") {
+		t.Fatal("administrative reset bypassed the actor's second factor")
+	}
+	resetFields.Set("code", adminCodes[0])
+	reset := postSettings("/account/security/totp/reset", resetFields, adminSession)
+	state, err = database.GetTotp(user.Id)
+	if reset.Code != http.StatusSeeOther || err != nil || state.Enabled() {
+		t.Fatal("administrative recovery failed", err)
+	}
+	if _, ok := sessionmanager.IsValidSession(httptest.NewRecorder(), totpRequest("GET", "/admin", nil, -1, targetSession), false, 0); ok {
+		t.Fatal("administrative recovery left an active session")
+	}
+	if totpResponseCookie(verify(targetPending, testTotpCode(targetSecret, time.Now().Unix()/totp.Period+1)), "session_token") != nil {
+		t.Fatal("administrative recovery left an active pending challenge")
+	}
 }
 
 func TestTotpAdministrativeResetPermissions(t *testing.T) {
