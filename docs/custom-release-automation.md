@@ -45,7 +45,7 @@ Example: upstream `v2.2.5` produces `ghcr.io/erathaowl/gokapi:v2.2.5` and the fo
 
 ## Versioned fork releases
 
-`FORK_VERSION` contains the independent semantic version of this fork. A pull request that changes it triggers a versioned release after the regular merge build and its tests succeed. The image is published as `vX.Y.Z-fork`, reusing the multi-platform development manifest, and the GitHub Release points to the exact merged commit. Existing fork version tags and images are not overwritten on reruns. This versioning does not modify the underlying upstream application version or move the `latest` and `upstream` image aliases.
+`FORK_VERSION` contains the independent semantic version of this fork. A push to `master` that changes the fork version or the custom release workflow triggers a versioned release after the development build and its tests succeed. This push trigger is independent of pull-request event delivery. The image is published as `vX.Y.Z-fork`, reusing the multi-platform development manifest, and the GitHub Release points to the exact merged commit. Existing fork version tags and images are not overwritten on reruns. This versioning does not modify the underlying upstream application version or move the `latest` and `upstream` image aliases.
 
 The first version, `2.3.0`, introduces file previews and is available as `ghcr.io/erathaowl/gokapi:v2.3.0-fork` once the release workflow succeeds.
 

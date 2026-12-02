@@ -6,6 +6,11 @@ on:
   pull_request_target:
     types: [closed]
     branches: [master]
+  push:
+    branches: [master]
+    paths:
+      - FORK_VERSION
+      - .github/workflows/custom-release.yml
   workflow_dispatch:
     inputs:
       upstream_ref:
@@ -47,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ "$EVENT_NAME" == "pull_request_target" ]]; then
+          if [[ "$EVENT_NAME" == "pull_request_target" || "$EVENT_NAME" == "push" ]]; then
             ref="master"
             source="fork"
           elif [[ -n "$INPUT_REF" ]]; then
@@ -144,7 +149,7 @@ jobs:
         env:
           REF: ${{ steps.resolve.outputs.ref }}
           SOURCE: ${{ steps.resolve.outputs.source }}
-          MERGE_COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+          MERGE_COMMIT: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
         run: |
           set -euo pipefail
           if [[ "$SOURCE" == "fork" ]]; then
@@ -236,7 +241,7 @@ jobs:
             --push upstream
 
       - name: Publish fork release
-        if: steps.resolve.outputs.source == 'fork' && steps.existing.outputs.skip != 'true'
+        if: github.event_name == 'push' && steps.resolve.outputs.source == 'fork' && steps.existing.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE: ${{ steps.existing.outputs.image }}
@@ -244,8 +249,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Only a PR that changes the fork version creates a versioned release.
-          if [[ ! -f FORK_VERSION ]] || git diff --quiet HEAD^1 HEAD -- FORK_VERSION; then
+          # A fork release push can also recover an interrupted publication.
+          if [[ ! -f FORK_VERSION ]]; then
             exit 0
           fi
 
@@ -257,6 +262,11 @@ jobs:
 
           tag="v$version-fork"
           source_commit="$(git rev-parse HEAD)"
+
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Fork release $tag already exists; leaving its tag and image unchanged."
+            exit 0
+          fi
 
           # Bind the release version to the exact merged commit without moving master.
           existing_tag="$(git ls-remote origin "refs/tags/$tag")"
