@@ -1,212 +1,187 @@
 name: Build custom Gokapi images
 
 on:
+  push:
+    branches:
+      - "**"
   schedule:
     - cron: "17 3 * * *"
-  pull_request_target:
-    types: [closed]
-    branches: [master]
-  push:
-    branches: [master]
-    paths:
-      - FORK_VERSION
-      - .github/workflows/custom-release.yml
   workflow_dispatch:
     inputs:
-      upstream_ref:
-        description: "Upstream tag (vX.Y.Z) or master for dev; leave empty for latest release"
-        required: false
+      tag:
+        description: "Optional Docker tag; overrides the default branch tags"
         type: string
-      tag_master:
-        description: "Also publish the master tag when building upstream master"
         required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: write
   packages: write
-  issues: write
 
 concurrency:
-  group: custom-gokapi-images
+  group: custom-gokapi-images-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
     steps:
-      - name: Check out customizations
+      - name: Check out fork source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Resolve upstream version and image tags
+      - name: Resolve image tags
         id: resolve
         env:
-          GH_TOKEN: ${{ github.token }}
-          INPUT_REF: ${{ inputs.upstream_ref }}
-          TAG_MASTER: ${{ inputs.tag_master }}
-          EVENT_NAME: ${{ github.event_name }}
+          CUSTOM_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
 
-          if [[ "$EVENT_NAME" == "pull_request_target" || "$EVENT_NAME" == "push" ]]; then
-            ref="master"
-            source="fork"
-          elif [[ -n "$INPUT_REF" ]]; then
-            ref="$INPUT_REF"
-            source="upstream"
-          else
-            ref="$(gh api repos/Forceu/Gokapi/releases/latest --jq '.tag_name')"
-            source="upstream"
-          fi
-
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          echo "source=$source" >> "$GITHUB_OUTPUT"
-
-          if [[ "$ref" == "master" ]]; then
-            echo "mode=dev" >> "$GITHUB_OUTPUT"
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "tag_master=$TAG_MASTER" >> "$GITHUB_OUTPUT"
-            echo "Building $source master as dev."
-            exit 0
-          fi
-
-          if [[ ! "$ref" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Expected a stable upstream tag (vX.Y.Z) or master."
+          if [[ "$GITHUB_REF_TYPE" != "branch" ]]; then
+            echo "::error::Select a branch when running this workflow."
             exit 1
           fi
 
-          if [[ "$(printf '%s\n' 'v2.2.5' "$ref" | sort -V | head -n 1)" != "v2.2.5" ]]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping $ref: patch targets upstream v2.2.5 and newer."
-            exit 0
+          image="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          version="$(cat FORK_VERSION)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::FORK_VERSION must contain X.Y.Z."
+            exit 1
+          fi
+          release_tag="v$version-fork"
+          master_release=false
+
+          valid_tag() {
+            [[ "$1" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]
+          }
+
+          reserved_tag() {
+            [[ "$1" == latest || "$1" == master || "$1" == dev || "$1" == upstream ||
+               "$1" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+($|[-.]) ]]
+          }
+
+          if [[ -n "$CUSTOM_TAG" ]]; then
+            if ! valid_tag "$CUSTOM_TAG"; then
+              echo "::error::Invalid Docker tag."
+              exit 1
+            fi
+            if [[ "$CUSTOM_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-fork$ ]]; then
+              echo "::error::Immutable fork release tags are reserved. Run master without a custom tag."
+              exit 1
+            fi
+            if [[ "$GITHUB_REF_NAME" != master ]] && reserved_tag "$CUSTOM_TAG"; then
+              echo "::error::Stable image tags may only be published from master."
+              exit 1
+            fi
+            tags="$CUSTOM_TAG"
+          elif [[ "$GITHUB_REF_NAME" == master ]]; then
+            # The numeric tag tracks the current master at this fork version.
+            # The vX.Y.Z-fork release tag below remains immutable.
+            tags="latest $version dev master"
+            master_release=true
+          else
+            branch_tag="$(printf '%s' "$GITHUB_REF_NAME" | sed -E 's/[^a-zA-Z0-9_.-]+/-/g; s/^[.-]+//')"
+            if reserved_tag "$branch_tag"; then
+              branch_tag="branch-$branch_tag"
+            fi
+            if ! valid_tag "$branch_tag"; then
+              echo "::error::Branch name cannot be represented as a Docker tag; specify a manual tag."
+              exit 1
+            fi
+            tags="$branch_tag"
           fi
 
-          latest="$(gh api repos/Forceu/Gokapi/releases/latest --jq '.tag_name')"
-          echo "mode=release" >> "$GITHUB_OUTPUT"
-          echo "run=true" >> "$GITHUB_OUTPUT"
-          if [[ "$ref" == "$latest" ]]; then
-            echo "latest=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "latest=false" >> "$GITHUB_OUTPUT"
-          fi
+          {
+            echo "image=$image"
+            echo "version=$version"
+            echo "release_tag=$release_tag"
+            echo "master_release=$master_release"
+            echo "tags=$tags"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building $GITHUB_REF_NAME at $GITHUB_SHA as: $tags" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Generate assets and run all test suites
+        run: |
+          set -euo pipefail
+          node --test tests/file_preview.test.cjs
+          go generate ./...
+          go test ./... -parallel 8 -count=1 -tags=test,awsmock
+          go test ./... -parallel 8 -count=1 -tags=test,noaws
+          go test ./... -count=1 -tags=test,noaws,integration
+          GOKAPI_AWS_BUCKET=gokapi GOKAPI_AWS_REGION=eu-central-1 GOKAPI_AWS_KEY=keyid GOKAPI_AWS_KEY_SECRET=secret go test ./... -count=1 -tags=test,awstest
+          go test -race -count=1 -tags=test,noaws ./internal/webserver/authentication/... ./internal/configuration/database/dbabstraction
 
       - name: Set up QEMU
-        if: steps.resolve.outputs.run == 'true'
         uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
-        if: steps.resolve.outputs.run == 'true'
         uses: docker/setup-buildx-action@v3
 
       - name: Authenticate to GHCR
-        if: steps.resolve.outputs.run == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check for an existing release image
-        id: existing
-        if: steps.resolve.outputs.run == 'true'
-        env:
-          MODE: ${{ steps.resolve.outputs.mode }}
-          REF: ${{ steps.resolve.outputs.ref }}
-        run: |
-          set -euo pipefail
-          image="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
-          echo "image=$image" >> "$GITHUB_OUTPUT"
-
-          if [[ "$MODE" == "release" ]] && docker buildx imagetools inspect "$image:$REF" >/dev/null 2>&1; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Versioned image already exists: $image:$REF"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Check whether the GitHub Release exists
-        id: release_state
-        if: steps.resolve.outputs.mode == 'release' && steps.resolve.outputs.run == 'true'
+      - name: Prepare immutable fork release
+        id: release
+        if: steps.resolve.outputs.master_release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          REF: ${{ steps.resolve.outputs.ref }}
+          IMAGE: ${{ steps.resolve.outputs.image }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
         run: |
           set -euo pipefail
-          if gh release view "$REF-custom" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "missing=false" >> "$GITHUB_OUTPUT"
-            echo "GitHub Release already exists: $REF-custom"
+
+          source_commit="$(git rev-parse HEAD)"
+          existing="$(git ls-remote --tags origin "refs/tags/$RELEASE_TAG")"
+          add_image=false
+          create_release=false
+
+          if [[ -n "$existing" ]]; then
+            git fetch --no-tags origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+            tagged_commit="$(git rev-parse "$RELEASE_TAG^{commit}")"
+            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              if ! docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" >/dev/null 2>&1; then
+                echo "::error::The immutable release image is missing. Restore it from its tagged commit."
+                exit 1
+              fi
+              echo "Keeping existing immutable release $RELEASE_TAG."
+            else
+              if [[ "$tagged_commit" != "$source_commit" ]]; then
+                echo "::error::An unfinished release points to another commit. Rerun its original build first."
+                exit 1
+              fi
+              create_release=true
+              if ! docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" >/dev/null 2>&1; then
+                add_image=true
+              fi
+            fi
           else
-            echo "missing=true" >> "$GITHUB_OUTPUT"
-            echo "GitHub Release needs to be created: $REF-custom"
+            if docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" >/dev/null 2>&1; then
+              echo "::error::The immutable Docker tag exists without its source tag."
+              exit 1
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$RELEASE_TAG" -f sha="$source_commit" >/dev/null
+            add_image=true
+            create_release=true
           fi
 
-      - name: Fetch source code
-        if: steps.resolve.outputs.run == 'true' && (steps.existing.outputs.skip != 'true' || steps.release_state.outputs.missing == 'true')
-        env:
-          REF: ${{ steps.resolve.outputs.ref }}
-          SOURCE: ${{ steps.resolve.outputs.source }}
-          MERGE_COMMIT: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
-        run: |
-          set -euo pipefail
-          if [[ "$SOURCE" == "fork" ]]; then
-            git clone "https://github.com/$GITHUB_REPOSITORY.git" upstream
-            git -C upstream checkout --detach "$MERGE_COMMIT"
-          else
-            git clone https://github.com/Forceu/Gokapi.git upstream
-            git -C upstream checkout --detach "$REF"
-          fi
-
-      - name: Apply custom patch
-        if: steps.resolve.outputs.run == 'true' && (steps.existing.outputs.skip != 'true' || steps.release_state.outputs.missing == 'true') && steps.resolve.outputs.source == 'upstream'
-        working-directory: upstream
-        run: |
-          set -euo pipefail
-          git apply --3way "$GITHUB_WORKSPACE/patches/upload-defaults.patch"
-          git apply --3way "$GITHUB_WORKSPACE/patches/file-preview.patch"
-          cp "$GITHUB_WORKSPACE/internal/webserver/web/static/js/file_preview.js" internal/webserver/web/static/js/file_preview.js
-
-      - name: Test file previews
-        if: steps.resolve.outputs.run == 'true' && (steps.existing.outputs.skip != 'true' || steps.release_state.outputs.missing == 'true')
-        run: node --test tests/file_preview.test.cjs
-
-      - name: Set up Go
-        if: steps.resolve.outputs.run == 'true' && (steps.existing.outputs.skip != 'true' || steps.release_state.outputs.missing == 'true')
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: upstream/go.mod
-          cache-dependency-path: upstream/go.sum
-
-      - name: Generate assets and run tests
-        if: steps.resolve.outputs.run == 'true' && (steps.existing.outputs.skip != 'true' || steps.release_state.outputs.missing == 'true')
-        working-directory: upstream
-        run: |
-          set -euo pipefail
-          go generate ./...
-          go test ./... -parallel 8 -count=1 -tags=test,noaws
-
-      - name: Prepare exact release source snapshot
-        if: steps.resolve.outputs.mode == 'release' && steps.release_state.outputs.missing == 'true'
-        working-directory: upstream
-        env:
-          REF: ${{ steps.resolve.outputs.ref }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git diff --cached --check
-          if ! git diff --cached --quiet; then
-            git commit -m "Apply custom upload defaults to Gokapi $REF"
-          fi
-          echo "Prepared source snapshot at $(git rev-parse HEAD)"
+          echo "add_image=$add_image" >> "$GITHUB_OUTPUT"
+          echo "create_release=$create_release" >> "$GITHUB_OUTPUT"
 
       - name: Build Linux binaries
-        if: steps.resolve.outputs.run == 'true' && steps.existing.outputs.skip != 'true'
-        working-directory: upstream
         run: |
           set -euo pipefail
           mkdir -p bin
@@ -217,195 +192,64 @@ jobs:
           done
 
       - name: Publish multi-platform image
-        if: steps.resolve.outputs.run == 'true' && steps.existing.outputs.skip != 'true'
         env:
-          MODE: ${{ steps.resolve.outputs.mode }}
-          REF: ${{ steps.resolve.outputs.ref }}
-          IMAGE: ${{ steps.existing.outputs.image }}
-          TAG_MASTER: ${{ steps.resolve.outputs.tag_master }}
+          IMAGE: ${{ steps.resolve.outputs.image }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          TAGS: ${{ steps.resolve.outputs.tags }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+          ADD_IMAGE: ${{ steps.release.outputs.add_image }}
         run: |
           set -euo pipefail
-          if [[ "$MODE" == "dev" ]]; then
-            tags=(--tag "$IMAGE:dev")
-            if [[ "$TAG_MASTER" == "true" ]]; then
-              tags+=(--tag "$IMAGE:master")
-            fi
-          else
-            tags=(--tag "$IMAGE:$REF")
+          read -r -a names <<< "$TAGS"
+          if [[ "$ADD_IMAGE" == true ]]; then
+            names+=("$RELEASE_TAG")
           fi
+          tags=()
+          for name in "${names[@]}"; do
+            tags+=(--tag "$IMAGE:$name")
+          done
 
           docker buildx build \
-            --file "$GITHUB_WORKSPACE/docker/Dockerfile.custom" \
+            --file docker/Dockerfile.custom \
             --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
             "${tags[@]}" \
-            --push upstream
+            --push .
 
-      - name: Publish fork release
-        if: github.event_name == 'push' && steps.resolve.outputs.source == 'fork' && steps.existing.outputs.skip != 'true'
+      - name: Create GitHub Release
+        if: steps.release.outputs.create_release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          IMAGE: ${{ steps.existing.outputs.image }}
-        working-directory: upstream
+          IMAGE: ${{ steps.resolve.outputs.image }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
         run: |
           set -euo pipefail
-
-          # A fork release push can also recover an interrupted publication.
-          if [[ ! -f FORK_VERSION ]]; then
-            exit 0
-          fi
-
-          version="$(cat FORK_VERSION)"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::FORK_VERSION must contain a semantic version."
-            exit 1
-          fi
-
-          tag="v$version-fork"
-          source_commit="$(git rev-parse HEAD)"
-
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Fork release $tag already exists; leaving its tag and image unchanged."
-            exit 0
-          fi
-
-          # Bind the release version to the exact merged commit without moving master.
-          existing_tag="$(git ls-remote origin "refs/tags/$tag")"
-          if [[ -n "$existing_tag" ]]; then
-            git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
-            if [[ "$(git rev-parse "$tag^{commit}")" != "$source_commit" ]]; then
-              echo "::error::Fork release tag $tag already points to a different commit."
-              exit 1
-            fi
-          else
-            if docker buildx imagetools inspect "$IMAGE:$tag" >/dev/null 2>&1; then
-              echo "::error::The versioned image already exists without a corresponding Git tag."
-              exit 1
-            fi
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" \
-              -f ref="refs/tags/$tag" -f sha="$source_commit" >/dev/null
-          fi
-
-          # Reuse an existing versioned image on retries instead of moving its tag.
-          if ! docker buildx imagetools inspect "$IMAGE:$tag" >/dev/null 2>&1; then
-            dev_digest="$(docker buildx imagetools inspect "$IMAGE:dev" | awk '/^Digest:/ && !found {print $2; found=1}')"
-            if [[ ! "$dev_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              echo "::error::Unable to identify the published development image."
-              exit 1
-            fi
-            docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE@$dev_digest"
-          fi
-
-          digest="$(docker buildx imagetools inspect "$IMAGE:$tag" | awk '/^Digest:/ && !found {print $2; found=1}')"
+          digest="$(docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" | awk '/^Digest:/ && !found {print $2; found=1}')"
           if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::Unable to identify the published fork image."
-            exit 1
-          fi
-
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            {
-              echo "Gokapi fork version $version."
-              echo
-              echo "- Configurable upload defaults."
-              echo "- Browser previews for images, text, Markdown, PDF, audio and video."
-              echo "- Source commit: $source_commit"
-              echo "- Docker image: $IMAGE:$tag"
-              echo "- Docker digest: $digest"
-              echo "- Platforms: linux/amd64, linux/arm64"
-              echo
-              echo "Pull the versioned image with: docker pull $IMAGE:$tag"
-            } > "$RUNNER_TEMP/fork-release-notes.md"
-
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "Gokapi $version (fork)" \
-              --notes-file "$RUNNER_TEMP/fork-release-notes.md" --latest
-          fi
-
-          echo "Published fork release $tag ($digest)." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Update moving release tags
-        if: steps.resolve.outputs.run == 'true' && steps.resolve.outputs.mode == 'release' && steps.resolve.outputs.latest == 'true'
-        env:
-          REF: ${{ steps.resolve.outputs.ref }}
-          IMAGE: ${{ steps.existing.outputs.image }}
-        run: |
-          set -euo pipefail
-          docker buildx imagetools create \
-            --tag "$IMAGE:upstream" \
-            --tag "$IMAGE:latest" \
-            "$IMAGE:$REF"
-
-      - name: Create source tag and GitHub Release
-        if: steps.resolve.outputs.mode == 'release' && steps.release_state.outputs.missing == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REF: ${{ steps.resolve.outputs.ref }}
-          IMAGE: ${{ steps.existing.outputs.image }}
-          IS_LATEST: ${{ steps.resolve.outputs.latest }}
-        run: |
-          set -euo pipefail
-          release_tag="$REF-custom"
-
-          docker buildx imagetools inspect "$IMAGE:$REF" >/dev/null
-          gh auth setup-git
-          git -C upstream remote add fork "https://github.com/$GITHUB_REPOSITORY.git"
-
-          if git -C upstream ls-remote --exit-code --tags fork "refs/tags/$release_tag" >/dev/null 2>&1; then
-            git -C upstream fetch --no-tags fork "refs/tags/$release_tag:refs/tags/$release_tag"
-            tagged_tree="$(git -C upstream rev-parse "$release_tag^{tree}")"
-            source_tree="$(git -C upstream rev-parse "HEAD^{tree}")"
-            if [[ "$tagged_tree" != "$source_tree" ]]; then
-              echo "::error::Existing tag $release_tag points to different source contents."
-              exit 1
-            fi
-          else
-            git -C upstream tag -a "$release_tag" -m "Gokapi $REF with custom upload defaults"
-            git -C upstream push fork "refs/tags/$release_tag"
-          fi
-
-          source_commit="$(git -C upstream rev-parse "$release_tag^{commit}")"
-          digest="$(docker buildx imagetools inspect "$IMAGE:$REF" | awk '/^Digest:/ {print $2; exit}')"
-          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::Cannot read the published image digest."
+            echo "::error::Unable to identify the published release manifest."
             exit 1
           fi
 
           {
-            echo "Gokapi $REF with configurable default upload limits."
+            echo "Gokapi fork version $VERSION."
             echo
-            echo "- Upstream release: https://github.com/Forceu/Gokapi/releases/tag/$REF"
-            echo "- Patched source commit: $source_commit"
-            echo "- Docker image: ${IMAGE}:${REF}"
+            if [[ "$VERSION" == 2.4.0 ]]; then
+              echo "- Optional per-user TOTP with QR enrollment and single-use recovery codes."
+              echo "- Replay protection, encrypted secrets, and SQLite/Redis support."
+              echo "- Administrative and local CLI recovery."
+              echo "- Branch-based Docker builds and custom manual tags."
+              echo
+            fi
+            echo "- Source commit: $GITHUB_SHA"
+            echo "- Docker image: $IMAGE:$RELEASE_TAG"
             echo "- Docker digest: $digest"
             echo "- Platforms: linux/amd64, linux/arm64"
-            echo "- Configuration: GOKAPI_DEFAULT_DOWNLOADS and GOKAPI_DEFAULT_EXPIRY_DAYS"
-            echo "- Patch: https://github.com/$GITHUB_REPOSITORY/blob/master/patches/upload-defaults.patch"
           } > "$RUNNER_TEMP/release-notes.md"
 
-          latest_option="--latest=false"
-          if [[ "$IS_LATEST" == "true" ]]; then
-            latest_option="--latest"
-          fi
-
-          gh release create "$release_tag" \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "Gokapi $REF (custom)" \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
-            "$latest_option"
-
-          echo "Created GitHub Release $release_tag from $source_commit" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Report failed build
-        if: ${{ failure() && steps.resolve.outputs.run == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REF: ${{ steps.resolve.outputs.ref }}
-        run: |
-          set -euo pipefail
-          title="Custom Gokapi build failed for $REF"
-          if ! gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json title \
-              --jq '.[].title' | grep -Fxq "$title"; then
-            gh issue create --repo "$GITHUB_REPOSITORY" \
-              --title "$title" \
-              --body "The custom build for upstream $REF failed. See the [workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) for details."
-          fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Gokapi $VERSION (fork)" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes --latest
+          echo "Published $RELEASE_TAG ($digest)." >> "$GITHUB_STEP_SUMMARY"

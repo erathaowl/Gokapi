@@ -80,6 +80,15 @@ func Migrate(configOld, configNew models.DbConnection) {
 	for _, user := range users {
 		dbNew.SaveUser(user, false)
 		dbNew.SaveEnd2EndInfo(dbOld.GetEnd2EndInfo(user.Id), user.Id)
+		state, err := dbOld.GetTotp(user.Id)
+		helper.Check(err)
+		if state.Revision != "" {
+			ok, err := dbNew.CompareAndSwapTotp(user.Id, "", state)
+			helper.Check(err)
+			if !ok {
+				panic("destination already contains TOTP credentials")
+			}
+		}
 	}
 	files := dbOld.GetAllMetadata()
 	for _, file := range files {
@@ -296,6 +305,17 @@ func UpdateUserLastOnline(id int) {
 // DeleteUser deletes a user with the given ID
 func DeleteUser(id int) {
 	db.DeleteUser(id)
+	helper.Check(db.DeleteTotp(id))
+}
+
+// GetTotp returns an empty credential when the user has never configured MFA.
+func GetTotp(userId int) (models.TotpCredential, error) {
+	return db.GetTotp(userId)
+}
+
+// CompareAndSwapTotp updates MFA state only if the stored revision matches.
+func CompareAndSwapTotp(userId int, previousRevision string, next models.TotpCredential) (bool, error) {
+	return db.CompareAndSwapTotp(userId, previousRevision, next)
 }
 
 // GetSuperAdmin returns the models.User data for the super admin

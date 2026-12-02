@@ -36,12 +36,14 @@ import (
 	"github.com/forceu/gokapi/internal/storage/filerequest"
 	"github.com/forceu/gokapi/internal/storage/presign"
 	"github.com/forceu/gokapi/internal/webserver/api"
+	"github.com/forceu/gokapi/internal/webserver/api/mutex/apimutex"
 	"github.com/forceu/gokapi/internal/webserver/authentication"
 	"github.com/forceu/gokapi/internal/webserver/authentication/csrftoken"
 	"github.com/forceu/gokapi/internal/webserver/authentication/downloadPasswordToken"
 	"github.com/forceu/gokapi/internal/webserver/authentication/oauth"
 	"github.com/forceu/gokapi/internal/webserver/authentication/sessionmanager"
 	"github.com/forceu/gokapi/internal/webserver/authentication/tokengeneration"
+	"github.com/forceu/gokapi/internal/webserver/authentication/totp"
 	"github.com/forceu/gokapi/internal/webserver/errorHandling"
 	"github.com/forceu/gokapi/internal/webserver/favicon"
 	"github.com/forceu/gokapi/internal/webserver/fileupload"
@@ -118,6 +120,13 @@ func Start() {
 	mux.HandleFunc("/hotlink/", showHotlink) // backward compatibility
 	mux.HandleFunc("/index", showIndex)
 	mux.HandleFunc("/login", showLogin)
+	mux.HandleFunc("/login/totp", showTotpLogin)
+	mux.HandleFunc("/account/security", requireLogin(showAccountSecurity, true, false))
+	mux.HandleFunc("/account/security/totp/setup", requireLogin(changeTotpSettings, true, false))
+	mux.HandleFunc("/account/security/totp/confirm", requireLogin(changeTotpSettings, true, false))
+	mux.HandleFunc("/account/security/totp/disable", requireLogin(changeTotpSettings, true, false))
+	mux.HandleFunc("/account/security/totp/recovery/regenerate", requireLogin(changeTotpSettings, true, false))
+	mux.HandleFunc("/account/security/totp/reset", requireLogin(changeTotpSettings, true, false))
 	mux.HandleFunc("/logs", requireLogin(showLogs, true, false))
 	mux.HandleFunc("/logout", doLogout)
 	mux.HandleFunc("/publicUpload", showPublicUpload)
@@ -280,6 +289,7 @@ func serveE2EWasm(w http.ResponseWriter, r *http.Request) {
 
 // Handling of /logout
 func doLogout(w http.ResponseWriter, r *http.Request) {
+	clearTotpPending(w, r)
 	authentication.Logout(w, r)
 }
 
@@ -295,6 +305,17 @@ func handleGenerateAuthToken(w http.ResponseWriter, r *http.Request) {
 	user, err := authentication.GetUserFromRequest(r)
 	if err != nil {
 		panic(err)
+	}
+	if configuration.Get().Authentication.Method == models.AuthenticationInternal {
+		id := strconv.Itoa(user.Id)
+		apimutex.Lock(apimutex.TypeUser, id)
+		defer apimutex.Unlock(apimutex.TypeUser, id)
+		current, exists := database.GetUser(user.Id)
+		if !exists || current.ResetPassword || current.Password != user.Password || !sessionmanager.GenerationMatches(r, user.Id) {
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
+			return
+		}
+		user = current
 	}
 	permString := r.Header.Get("permission")
 	var permission models.ApiPermission
@@ -326,6 +347,14 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		panic(err)
 	}
+	id := strconv.Itoa(user.Id)
+	apimutex.Lock(apimutex.TypeUser, id)
+	defer apimutex.Unlock(apimutex.TypeUser, id)
+	user, exists := database.GetUser(user.Id)
+	if !exists || !sessionmanager.GenerationMatches(r, user.Id) {
+		redirect(w, r, "login")
+		return
+	}
 	if !user.ResetPassword {
 		redirect(w, r, "admin")
 		return
@@ -348,7 +377,15 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		if ok {
 			user.Password = pwHash
 			user.ResetPassword = false
+			state, err := database.GetTotp(user.Id)
+			if err != nil {
+				mfaError(w, err)
+				return
+			}
 			database.SaveUser(user, false)
+			totp.RevokeAccess(user.Id)
+			clearTotpPending(w, r)
+			sessionmanager.CreateSessionForGeneration(w, user.Id, state.Generation)
 			redirect(w, r, "admin")
 			return
 		}
@@ -481,6 +518,7 @@ func processApi(w http.ResponseWriter, r *http.Request) {
 // Shows a login form. If not authenticated, client needs to wait for three seconds.
 // If correct, a new session is created and the user is redirected to the admin menu
 func showLogin(w http.ResponseWriter, r *http.Request) {
+	addNoCacheHeader(w)
 	_, ok, err := authentication.IsAuthenticated(w, r)
 	if err != nil {
 		errorHandling.RedirectToErrorPage(w, r, "Unable to log in", "The following error was raised: "+err.Error(), errorHandling.WidthDefault)
@@ -523,9 +561,7 @@ func showLogin(w http.ResponseWriter, r *http.Request) {
 		}
 		retrievedUser, validCredentials, validCsfr := authentication.IsCorrectUsernameAndPassword(r, user, pw, csfr)
 		if validCredentials {
-			logging.LogValidLogin(retrievedUser.Name)
-			sessionmanager.CreateSession(w, false, 0, retrievedUser.Id, 0)
-			redirect(w, r, "admin")
+			startLocalLogin(w, r, retrievedUser)
 			return
 		}
 		if validCsfr {
@@ -884,6 +920,18 @@ func (u *AdminView) convertGlobalConfig(view int, user models.User) *AdminView {
 				UploadCount: uploadCounts[userEntry.Id],
 				User:        userEntry,
 			}
+			if u.IsInternalAuth {
+				state, err := database.GetTotp(userEntry.Id)
+				switch {
+				case err != nil:
+					userWithUploads.TotpStatus = "Unavailable"
+				case state.Enabled():
+					userWithUploads.TotpStatus = "Enabled"
+					userWithUploads.CanResetTotp = canResetTotp(user, userEntry)
+				default:
+					userWithUploads.TotpStatus = "Disabled"
+				}
+			}
 			// Otherwise the user is not shown as online, if /users is opened as first page
 			if userEntry.Id == user.Id {
 				userWithUploads.User.LastOnline = time.Now().Unix()
@@ -976,8 +1024,10 @@ func sortApiKeys(input []models.ApiKey) []models.ApiKey {
 }
 
 type userInfo struct {
-	UploadCount int
-	User        models.User
+	UploadCount  int
+	User         models.User
+	TotpStatus   string
+	CanResetTotp bool
 }
 
 // Handling of /publicUpload
@@ -1139,7 +1189,7 @@ func requireLogin(next http.HandlerFunc, isUiCall, isPwChangeView bool) http.Han
 		if isLoggedIn {
 			if user.ResetPassword && isUiCall && configuration.Get().Authentication.Method == models.AuthenticationInternal {
 				if !isPwChangeView {
-					redirect(w, r, "changePassword")
+					redirect(w, r, mfaRoot(r)+"changePassword")
 					return
 				}
 			}
@@ -1153,7 +1203,7 @@ func requireLogin(next http.HandlerFunc, isUiCall, isPwChangeView bool) http.Han
 			_, _ = io.WriteString(w, "{\"Result\":\"error\",\"ErrorMessage\":\"Not authenticated\"}")
 			return
 		}
-		redirect(w, r, "login")
+		redirect(w, r, mfaRoot(r)+"login")
 	}
 }
 

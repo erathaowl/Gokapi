@@ -30,6 +30,7 @@ import (
 	"github.com/forceu/gokapi/internal/storage/filesystem/s3filesystem/aws"
 	"github.com/forceu/gokapi/internal/webserver"
 	"github.com/forceu/gokapi/internal/webserver/authentication"
+	"github.com/forceu/gokapi/internal/webserver/authentication/totp"
 	"github.com/forceu/gokapi/internal/webserver/ssl"
 )
 
@@ -52,6 +53,10 @@ func main() {
 	handleDbMigration(passedFlags)
 
 	showVersion(passedFlags)
+	if passedFlags.ResetTotp != "" {
+		resetTotpOffline(passedFlags.ResetTotp)
+		return
+	}
 	fmt.Println(logo)
 	fmt.Println("Gokapi v" + versionGokapi + " starting")
 	setup.RunIfFirstStart()
@@ -62,6 +67,11 @@ func main() {
 
 	setDeploymentPassword(passedFlags)
 	checkIfUserExists()
+	if err := totp.CheckKey(); err != nil {
+		fmt.Println("TOTP startup check failed:", err)
+		osExit(1)
+		return
+	}
 	encryption.Init(*configuration.Get())
 	authentication.Init(configuration.Get().Authentication)
 	createSsl(passedFlags)
@@ -77,6 +87,34 @@ func main() {
 	<-c
 	shutdown()
 	os.Exit(0)
+}
+
+// resetTotpOffline is an operator-only recovery command. Stop the serving
+// instance before running it against the same persistent configuration/database.
+func resetTotpOffline(username string) {
+	env := environment.New()
+	if _, err := os.Stat(env.ConfigPath); err != nil {
+		fmt.Println("Cannot load existing configuration:", err)
+		osExit(1)
+		return
+	}
+	configuration.Load()
+	configuration.ConnectDatabase()
+	defer database.Close()
+	user, ok := database.GetUserByName(username)
+	if !ok {
+		fmt.Println("Unknown account")
+		osExit(1)
+		return
+	}
+	if _, err := totp.Reset(user.Id); err != nil {
+		fmt.Println("TOTP reset failed:", err)
+		osExit(1)
+		return
+	}
+	totp.RevokeAccess(user.Id)
+	logging.LogTotpChange("reset by local operator", user, user)
+	fmt.Println("TOTP reset completed for", user.Name)
 }
 
 func shutdown() {

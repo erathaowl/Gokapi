@@ -270,6 +270,11 @@ func LogUserEdit(modifiedUser, userEditor models.User) {
 		modifiedUser.Name, modifiedUser.Id, userEditor.Name, userEditor.Id), false)
 }
 
+// LogTotpChange records credential changes without secrets or recovery codes.
+func LogTotpChange(action string, target, actor models.User) {
+	createLogEntry(categoryAuth, fmt.Sprintf("TOTP %s for %s (#%d) by %s (#%d)", action, target.Name, target.Id, actor.Name, actor.Id), true)
+}
+
 // LogUserCreation adds a log entry to indicate that a user was created. Non-blocking
 func LogUserCreation(modifiedUser, userEditor models.User) {
 	createLogEntry(categoryAuth, fmt.Sprintf("%s (#%d) was created by %s (user #%d)",

@@ -17,6 +17,10 @@ const (
 
 // Database declares the required functions for a database connection
 type Database interface {
+	GetTotp(userId int) (models.TotpCredential, error)
+	CompareAndSwapTotp(userId int, previousRevision string, next models.TotpCredential) (bool, error)
+	DeleteTotp(userId int) error
+
 	// GetType returns identifier of the underlying interface
 	GetType() int
 

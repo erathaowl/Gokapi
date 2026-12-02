@@ -9,7 +9,11 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
+	"sync"
+
+	"github.com/forceu/gokapi/internal/webserver/api/mutex/apimutex"
 
 	"github.com/forceu/gokapi/internal/configuration"
 	"github.com/forceu/gokapi/internal/configuration/database"
@@ -321,6 +325,14 @@ func IsCorrectUsernameAndPassword(r *http.Request, username, password, userCsrfT
 		doDummyHash()
 		return models.User{}, false, true
 	}
+	id := strconv.Itoa(user.Id)
+	apimutex.Lock(apimutex.TypeUser, id)
+	defer apimutex.Unlock(apimutex.TypeUser, id)
+	user, ok = database.GetUser(user.Id)
+	if !ok || !strings.EqualFold(user.Name, username) {
+		doDummyHash()
+		return models.User{}, false, true
+	}
 	isSame, isLegacy := configuration.VerifyPassword(password, user.Password, configuration.Get().Authentication.SaltAdmin)
 	if !isSame {
 		return models.User{}, false, true
@@ -333,12 +345,13 @@ func IsCorrectUsernameAndPassword(r *http.Request, username, password, userCsrfT
 }
 
 var dummyHash string
+var dummyHashOnce sync.Once
 
 // doDummyHash prevents Timing-Based User Enumeration by hashing a random string if a user does not exist
 func doDummyHash() {
-	if dummyHash == "" {
+	dummyHashOnce.Do(func() {
 		dummyHash = configuration.HashPassword(helper.GenerateRandomString(20), false, "")
-	}
+	})
 	configuration.VerifyPassword("ThisIsADummyHash", dummyHash, "")
 }
 

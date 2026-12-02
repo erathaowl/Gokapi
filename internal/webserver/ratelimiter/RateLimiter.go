@@ -16,6 +16,8 @@ var fileIdLimiter = newLimiter()
 var failedDownloadPasswordLimiter = newLimiter()
 var failedApiKeyLimiter = newLimiter()
 var failedSetupLogin = newLimiter()
+var totpAccountLimiter = newLimiter()
+var totpIPLimiter = newLimiter()
 
 // isUnitTest must be false and is only set to true for running test units
 // If true, rate limiting is disabled
@@ -58,6 +60,12 @@ func newLimiter() *store {
 // Three attempts without limiting, thereafter one attempt every 3 seconds
 func WaitOnLogin(ctx context.Context, ip string) bool {
 	return failedLoginLimiter.wait(ctx, ip, 9, 3)
+}
+
+// AllowTotp limits verification across all challenges, per account and IP.
+func AllowTotp(userKey, ip string) bool {
+	return totpAccountLimiter.Get(userKey, rate.Every(30*time.Second), 5).Allow() &&
+		totpIPLimiter.Get(limiterKey(ip), rate.Every(10*time.Second), 15).Allow()
 }
 
 // WaitOnSetupLogin blocks the current goroutine until the rate limiter allows a request or returns false
