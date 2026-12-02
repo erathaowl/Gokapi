@@ -22,6 +22,8 @@ import (
 
 const totpPendingCookie = "gokapi_totp_pending"
 
+var mfaHTTPS = configuration.UsesHttps
+
 func mfaRoot(r *http.Request) string {
 	return strings.Repeat("../", strings.Count(strings.Trim(r.URL.Path, "/"), "/"))
 }
@@ -45,7 +47,7 @@ func mfaAvailable(w http.ResponseWriter) bool {
 		http.Error(w, "Not found", http.StatusNotFound)
 		return false
 	}
-	if !configuration.UsesHttps() {
+	if !mfaHTTPS() {
 		http.Error(w, "Two-factor authentication requires an HTTPS server URL.", http.StatusForbidden)
 		return false
 	}

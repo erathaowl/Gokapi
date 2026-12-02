@@ -27,6 +27,7 @@ import (
 	"github.com/forceu/gokapi/internal/webserver/api/mutex/e2emutex"
 	"github.com/forceu/gokapi/internal/webserver/authentication/downloadPasswordToken"
 	"github.com/forceu/gokapi/internal/webserver/authentication/users"
+	"github.com/forceu/gokapi/internal/webserver/authentication/totp"
 	"github.com/forceu/gokapi/internal/webserver/errorHandling/errorcodes"
 	"github.com/forceu/gokapi/internal/webserver/fileupload"
 	"github.com/forceu/gokapi/internal/webserver/ratelimiter"
@@ -1036,7 +1037,7 @@ func apiResetPassword(w http.ResponseWriter, r requestParser, user models.User, 
 		password = helper.GenerateRandomString(configuration.GetEnvironment().MinLengthPassword + 2)
 		userToEdit.Password = configuration.HashPassword(password, false, "")
 	}
-	database.DeleteAllSessionsByUser(userToEdit.Id)
+	totp.RevokeAccess(userToEdit.Id)
 	database.SaveUser(userToEdit, false)
 	resultStruct := struct {
 		Result      string `json:"Result"`

@@ -9,8 +9,9 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"strings"
 	"strconv"
+	"strings"
+	"sync"
 
 	"github.com/forceu/gokapi/internal/webserver/api/mutex/apimutex"
 
@@ -344,12 +345,13 @@ func IsCorrectUsernameAndPassword(r *http.Request, username, password, userCsrfT
 }
 
 var dummyHash string
+var dummyHashOnce sync.Once
 
 // doDummyHash prevents Timing-Based User Enumeration by hashing a random string if a user does not exist
 func doDummyHash() {
-	if dummyHash == "" {
+	dummyHashOnce.Do(func() {
 		dummyHash = configuration.HashPassword(helper.GenerateRandomString(20), false, "")
-	}
+	})
 	configuration.VerifyPassword("ThisIsADummyHash", dummyHash, "")
 }
 

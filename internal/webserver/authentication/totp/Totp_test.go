@@ -19,7 +19,7 @@ func TestRFC6238(t *testing.T) {
 }
 
 func TestMatchStep(t *testing.T) {
-	secret := GenerateSecret()
+	secret := base32Encoding.EncodeToString([]byte("12345678901234567890"))
 	key, _ := base32Encoding.DecodeString(secret)
 	now := time.Unix(3000, 0)
 	code := hotp(key, 100, Digits)

@@ -38,6 +38,7 @@ func Generate(w http.ResponseWriter, tokenType int) string {
 		Path:     "/",
 		MaxAge:   int(ttl.Seconds()),
 		HttpOnly: true,
+		Secure:   tokenType == TypeTotpLogin || tokenType == TypeTotpSettings,
 		SameSite: http.SameSiteStrictMode,
 	})
 

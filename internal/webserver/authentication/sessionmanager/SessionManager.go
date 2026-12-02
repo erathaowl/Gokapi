@@ -6,14 +6,15 @@ Manages the sessions for the admin user or to access password-protected files
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/forceu/gokapi/internal/configuration"
-
 	"github.com/forceu/gokapi/internal/configuration/database"
 	"github.com/forceu/gokapi/internal/helper"
 	"github.com/forceu/gokapi/internal/models"
+	"github.com/forceu/gokapi/internal/webserver/api/mutex/apimutex"
 )
 
 // After that time a session ID will be rotated
@@ -49,6 +50,15 @@ func IsValidSession(w http.ResponseWriter, r *http.Request, isOauth bool, OAuthR
 			sessionId := helper.Sha256Sum(sessionString)
 			session, ok := database.GetSession(sessionId)
 			if ok {
+				// Password resets and MFA changes share this lock with session renewal.
+				userId := session.UserId
+				id := strconv.Itoa(userId)
+				apimutex.Lock(apimutex.TypeUser, id)
+				defer apimutex.Unlock(apimutex.TypeUser, id)
+				session, ok = database.GetSession(sessionId)
+				if !ok || session.UserId != userId {
+					return models.User{}, false
+				}
 				user, userExists := database.GetUser(session.UserId)
 				if !userExists {
 					database.DeleteSession(sessionId)

@@ -43,6 +43,7 @@ import (
 	"github.com/forceu/gokapi/internal/webserver/authentication/oauth"
 	"github.com/forceu/gokapi/internal/webserver/authentication/sessionmanager"
 	"github.com/forceu/gokapi/internal/webserver/authentication/tokengeneration"
+	"github.com/forceu/gokapi/internal/webserver/authentication/totp"
 	"github.com/forceu/gokapi/internal/webserver/errorHandling"
 	"github.com/forceu/gokapi/internal/webserver/favicon"
 	"github.com/forceu/gokapi/internal/webserver/fileupload"
@@ -376,7 +377,15 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		if ok {
 			user.Password = pwHash
 			user.ResetPassword = false
+			state, err := database.GetTotp(user.Id)
+			if err != nil {
+				mfaError(w, err)
+				return
+			}
 			database.SaveUser(user, false)
+			totp.RevokeAccess(user.Id)
+			clearTotpPending(w, r)
+			sessionmanager.CreateSessionForGeneration(w, user.Id, state.Generation)
 			redirect(w, r, "admin")
 			return
 		}
