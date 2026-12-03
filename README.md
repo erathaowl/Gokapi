@@ -53,14 +53,18 @@ With internal username/password authentication and a configured HTTPS server URL
 
 TOTP credentials are encrypted and persisted in SQLite or Redis. Back up the database together with the private `totp.key` file in the persistent configuration directory. See [TOTP setup, recovery and operational precautions](docs/totp.md).
 
+## Landing page redirect
+
+The root URL and `/index` redirect directly to the configured Index redirection URL. An empty, invalid or self-referencing destination falls back to the local login page, preventing redirect loops. External destinations and deployments under a reverse-proxy path prefix remain supported.
+
 ## Custom Docker images
 
 The workflow builds the selected branch of this fork, including all its customizations, and publishes Linux AMD64/ARM64 images to GHCR after tests pass.
 
 | Build | Tags |
 | --- | --- |
-| `master` (push, nightly or manual without custom tag) | `latest`, `2.4.0` (current `FORK_VERSION`), `dev`, `master` |
-| First successful master build of a new fork version | Immutable `v2.4.0-fork` and matching GitHub Release, in addition to the moving tags |
+| `master` (push, nightly or manual without custom tag) | `latest`, `2.4.1` (current `FORK_VERSION`), `dev`, `master` |
+| First successful master build of a new fork version | Immutable `v2.4.1-fork` and matching GitHub Release, in addition to the moving tags |
 | Other branch, e.g. `feature/totp` | `feature-totp` |
 | Manual run with `tag=testing` | `testing` only |
 
