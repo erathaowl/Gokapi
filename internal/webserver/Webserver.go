@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/NYTimes/gziphandler"
+	"github.com/forceu/gokapi"
 	"github.com/forceu/gokapi/internal/configuration"
 	"github.com/forceu/gokapi/internal/configuration/database"
 	"github.com/forceu/gokapi/internal/encryption"
@@ -226,6 +227,7 @@ func initTemplates(templateFolderEmbedded embed.FS) {
 
 	funcMap := template.FuncMap{
 		"newAdminButtonContext": newAdminButtonContext,
+		"forkVersion":           gokapi.ForkVersion,
 	}
 	if helper.FolderExists("templates") {
 		fmt.Println("Found folder 'templates', using local folder instead of internal template folder")

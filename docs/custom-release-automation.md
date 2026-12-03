@@ -42,7 +42,7 @@ The built-in GITHUB_TOKEN needs contents: write and packages: write. Docker Hub 
 
 ## Security and historical images
 
-The fork version is independent of the upstream application version. Do not deploy older fork images, upstream-only images, or historical branch tags against a database with enrolled TOTP accounts. Older binaries ignore the fork's MFA data. The build workflow no longer pulls an upstream release and reapplies a subset of custom patches. This keeps future production images tied to the complete tested fork. See [TOTP operation and recovery](totp.md).
+The web footer uses the fork version embedded from FORK_VERSION at compile time. Upstream API and CLI version metadata remain independent. Do not deploy older fork images, upstream-only images, or historical branch tags against a database with enrolled TOTP accounts. Older binaries ignore the fork's MFA data. The build workflow no longer pulls an upstream release and reapplies a subset of custom patches. This keeps future production images tied to the complete tested fork. See [TOTP operation and recovery](totp.md).
 
 ## Nightly synchronization with upstream master
 
