@@ -27,9 +27,6 @@ import (
 
 type userNameContext string
 
-// CookieOauth is the cookie name used for login
-const CookieOauth = "state"
-
 const userNameContextKey userNameContext = "userName"
 
 var authSettings models.AuthenticationConfig
@@ -361,7 +358,7 @@ func Logout(w http.ResponseWriter, r *http.Request) {
 		sessionmanager.LogoutSession(w, r)
 	}
 	if authSettings.Method == models.AuthenticationOAuth2 {
-		helper.RedirectRelative(w, "login?consent=true")
+		helper.RedirectRelative(w, "oauth-logout")
 	} else {
 		helper.RedirectRelative(w, "login")
 	}
