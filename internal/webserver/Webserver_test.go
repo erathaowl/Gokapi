@@ -57,18 +57,85 @@ func TestEmbedFs(t *testing.T) {
 func TestIndexRedirect(t *testing.T) {
 	t.Parallel()
 	test.HttpPageResult(t, test.HttpTestConfig{
-		Url:             "http://localhost:53843/",
-		RequiredContent: []string{"<html><head><meta http-equiv=\"Refresh\" content=\"0; URL=./index\"></head></html>"},
-		IsHtml:          true,
+		Url:         "http://localhost:53843/",
+		RedirectUrl: configuration.Get().RedirectUrl,
+		ResultCode:  http.StatusTemporaryRedirect,
 	})
 }
+
 func TestIndexFile(t *testing.T) {
 	t.Parallel()
 	test.HttpPageResult(t, test.HttpTestConfig{
-		Url:             "http://localhost:53843/index",
-		RequiredContent: []string{configuration.Get().RedirectUrl},
-		IsHtml:          true,
+		Url:         "http://localhost:53843/index",
+		RedirectUrl: configuration.Get().RedirectUrl,
+		ResultCode:  http.StatusTemporaryRedirect,
 	})
+}
+
+func TestIndexRedirectTarget(t *testing.T) {
+	for _, tc := range []struct {
+		name, serverURL, redirectURL, requestHost, want string
+	}{
+		{"empty", "https://files.example/", "", "", "login"},
+		{"root", "https://files.example/", "/", "", "login"},
+		{"relative root", "https://files.example/", "./", "", "login"},
+		{"query only", "https://files.example/", "?home=true", "", "login"},
+		{"fragment only", "https://files.example/", "#home", "", "login"},
+		{"relative index", "https://files.example/", "./index", "", "login"},
+		{"absolute index", "https://files.example/", "/index?source=home", "", "login"},
+		{"static index", "https://files.example/", "index.html", "", "login"},
+		{"same public URL", "https://files.example/", "https://files.example/", "", "login"},
+		{"same host without slash", "https://files.example/", "https://files.example", "", "login"},
+		{"same host default port", "https://files.example/", "https://FILES.example:443/index", "", "login"},
+		{"same host HTTP", "https://files.example/", "http://files.example:80/", "", "login"},
+		{"scheme relative", "https://files.example/", "//files.example/index", "", "login"},
+		{"request alias", "https://files.example/", "https://alias.example/", "alias.example", "login"},
+		{"different port", "https://files.example/", "https://files.example:8443/", "", "https://files.example:8443/"},
+		{"external site", "https://files.example/", "https://example.org/", "", "https://example.org/"},
+		{"local admin", "https://files.example/", "./admin", "", "./admin"},
+		{"local login", "https://files.example/", "/login", "", "/login"},
+		{"prefix root", "https://example.org/gokapi/", "/gokapi", "", "login"},
+		{"prefix index", "https://example.org/gokapi/", "https://example.org/gokapi/index", "", "login"},
+		{"prefix relative root", "https://example.org/gokapi/", ".", "", "login"},
+		{"prefix external root", "https://example.org/gokapi/", "/", "", "/"},
+		{"prefix local login", "https://example.org/gokapi/", "./login", "", "./login"},
+		{"invalid scheme", "https://files.example/", "javascript:alert(1)", "", "login"},
+		{"malformed URL", "https://files.example/", "https://%", "", "login"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := indexRedirectTarget(tc.serverURL, tc.redirectURL, tc.requestHost); got != tc.want {
+				t.Errorf("redirect target: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestIndexRedirectLoop(t *testing.T) {
+	// Use the same public URL as the redirect destination, reproducing the loop.
+	config := configuration.Get()
+	previous := config.RedirectUrl
+	config.RedirectUrl = config.ServerUrl
+	t.Cleanup(func() { config.RedirectUrl = previous })
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	for _, endpoint := range []string{"/", "/index", "/index.html"} {
+		t.Run(endpoint, func(t *testing.T) {
+			response, err := client.Get("http://127.0.0.1:53843" + endpoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+			if response.StatusCode != http.StatusOK || response.Request.URL.Path != "/login" {
+				t.Errorf("landing URL ended at %s with status %d, want /login with status 200", response.Request.URL, response.StatusCode)
+			}
+		})
+	}
+
+	w := httptest.NewRecorder()
+	showIndex(w, httptest.NewRequest(http.MethodHead, "/index", nil))
+	if w.Code != http.StatusTemporaryRedirect || w.Header().Get("Location") != "login" || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
+		t.Fatal("expected an uncached redirect to login")
+	}
 }
 func TestStaticDirs(t *testing.T) {
 	t.Parallel()

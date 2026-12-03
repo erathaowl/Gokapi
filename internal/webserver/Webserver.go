@@ -17,6 +17,8 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
@@ -104,6 +106,7 @@ func Start() {
 	loadExpiryImage()
 
 	mux.Handle("/", filesystemHandler(webserverDir))
+	mux.HandleFunc("/{$}", showIndex)
 	mux.HandleFunc("/auth/token", requireLogin(handleGenerateAuthToken, false, false))
 	mux.HandleFunc("/admin", requireLogin(showAdminMenu, true, false))
 	mux.HandleFunc("/api/", processApi)
@@ -304,12 +307,56 @@ func doLogoutAuto(w http.ResponseWriter, r *http.Request) {
 	helper.CheckIgnoreTimeout(err)
 }
 
-// Handling of /index and redirecting to globalConfig.RedirectUrl
+// Handle both landing URLs without redirecting between them.
 func showIndex(w http.ResponseWriter, r *http.Request) {
-	err := templateFolder.ExecuteTemplate(w, "index", genericView{RedirectUrl: configuration.Get().RedirectUrl,
-		PublicName:    configuration.Get().PublicName,
-		CustomContent: customStaticInfo})
-	helper.CheckIgnoreTimeout(err)
+	addNoCacheHeader(w)
+	w.Header().Set("X-Robots-Tag", "noindex")
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	config := configuration.Get()
+	redirect(w, r, indexRedirectTarget(config.ServerUrl, config.RedirectUrl, r.Host))
+}
+
+// Fall back to the regular login flow when the configured landing URL would
+// redirect back to Gokapi's root, index or legacy static index.
+func indexRedirectTarget(serverURL, redirectURL, requestHost string) string {
+	target, err := url.Parse(strings.TrimSpace(redirectURL))
+	if err != nil || target.String() == "" || target.Opaque != "" || target.User != nil {
+		return "login"
+	}
+	base, err := url.Parse(serverURL)
+	if err != nil || base.Host == "" || (base.Scheme != "http" && base.Scheme != "https") {
+		return "login"
+	}
+	base.Path = strings.TrimRight(base.Path, "/") + "/"
+	base.RawPath = ""
+	base.RawQuery = ""
+	base.Fragment = ""
+	resolved := base.ResolveReference(target)
+	if resolved.Host == "" || (resolved.Scheme != "http" && resolved.Scheme != "https") {
+		return "login"
+	}
+
+	// Ignore default ports and host-name casing, including HTTP-to-HTTPS redirects.
+	hostKey := func(u *url.URL) string {
+		port := u.Port()
+		if port == "" || (u.Scheme == "http" && port == "80") || (u.Scheme == "https" && port == "443") {
+			return strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+		}
+		return strings.ToLower(u.Host)
+	}
+	requestURL := &url.URL{Scheme: base.Scheme, Host: requestHost}
+	root := path.Clean(base.Path)
+	destination := path.Clean("/" + strings.TrimPrefix(resolved.Path, "/"))
+	if hostKey(resolved) == hostKey(base) || hostKey(resolved) == hostKey(requestURL) {
+		if destination == root || destination == path.Join(root, "index") || destination == path.Join(root, "index.html") {
+			return "login"
+		}
+	}
+	return target.String()
 }
 
 func handleGenerateAuthToken(w http.ResponseWriter, r *http.Request) {

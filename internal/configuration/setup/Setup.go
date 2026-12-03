@@ -20,6 +20,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -50,7 +51,7 @@ var webserverDirEmb embed.FS
 //go:embed templates
 var templateFolderEmbedded embed.FS
 
-var srv http.Server
+var srv atomic.Pointer[http.Server]
 var isInitialSetup = true
 var credentialUsername string
 var credentialPassword string
@@ -125,17 +126,19 @@ func startSetupWebserver() {
 	mux.HandleFunc("/", handleShowMaintenance)
 	mux.Handle("/setup/", http.FileServer(http.FS(webserverDir)))
 	mux.HandleFunc("/setup/start", basicAuth(handleShowSetup))
-	mux.HandleFunc("/setup/setupResult", basicAuth(handleResult))
 	mux.HandleFunc("/setup/testaws", basicAuth(handleTestAws))
 
-	srv = http.Server{
+	server := &http.Server{
 		Addr:         ":" + port,
 		ReadTimeout:  2 * time.Minute,
 		WriteTimeout: 2 * time.Minute,
 		Handler:      mux,
 	}
+	mux.HandleFunc("/setup/setupResult", basicAuth(func(w http.ResponseWriter, r *http.Request) {
+		handleResult(w, r, server)
+	}))
 	if debugDisableAuth {
-		srv.Addr = "127.0.0.1:" + port
+		server.Addr = "127.0.0.1:" + port
 		fmt.Println("Authentication is disabled by debug flag. Setup only accessible by localhost")
 		fmt.Println("Please open http://127.0.0.1:" + port + "/setup to setup Gokapi.")
 	} else {
@@ -148,7 +151,10 @@ func startSetupWebserver() {
 		}
 		log.Fatalf("Setup Webserver: %v", err)
 	}
-	err = srv.Serve(listener)
+	// Never overwrite an http.Server while its previous Serve or Shutdown is still returning.
+	srv.Store(server)
+	defer srv.CompareAndSwap(server, nil)
+	err = server.Serve(listener)
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("Setup Webserver: %v", err)
 	}
@@ -810,7 +816,7 @@ func handleShowMaintenance(w http.ResponseWriter, r *http.Request) {
 }
 
 // Handling of /setupResult
-func handleResult(w http.ResponseWriter, r *http.Request) {
+func handleResult(w http.ResponseWriter, r *http.Request, server *http.Server) {
 	setupResult, err := inputToJsonForm(r)
 	if err != nil {
 		outputError(w, err)
@@ -827,8 +833,7 @@ func handleResult(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("{ \"result\": \"OK\"}"))
 	go func() {
 		time.Sleep(1500 * time.Millisecond)
-		err = srv.Shutdown(context.Background())
-		if err != nil {
+		if err := server.Shutdown(context.Background()); err != nil {
 			fmt.Println(err)
 		}
 	}()
