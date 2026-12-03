@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/forceu/gokapi"
 	"github.com/forceu/gokapi/internal/configuration"
 	"github.com/forceu/gokapi/internal/configuration/database"
 	"github.com/forceu/gokapi/internal/models"
@@ -43,6 +44,7 @@ func TestMain(m *testing.M) {
 func TestEmbedFs(t *testing.T) {
 	funcMap := template.FuncMap{
 		"newAdminButtonContext": newAdminButtonContext,
+		"forkVersion":           gokapi.ForkVersion,
 	}
 	templates, err := template.New("").Funcs(funcMap).ParseFS(templateFolderEmbedded, "web/templates/*.tmpl")
 	if err != nil {
@@ -195,7 +197,8 @@ func TestLogin(t *testing.T) {
 		Url:             loginUrl,
 		IsHtml:          true,
 		ResultCode:      http.StatusOK,
-		RequiredContent: []string{"id=\"uname_hidden\""},
+		RequiredContent: []string{"id=\"uname_hidden\"", `href="https://github.com/erathaowl/Gokapi"`, "Gokapi </a>"},
+		ExcludedContent: []string{"Gokapi v" + gokapi.ForkVersion(), `href="https://github.com/Forceu/Gokapi"`},
 	})
 
 	postConfig := test.HttpTestConfig{
@@ -270,9 +273,14 @@ func TestAdminNoAuth(t *testing.T) {
 }
 func TestAdminAuth(t *testing.T) {
 	t.Parallel()
+	version, err := os.ReadFile("../../FORK_VERSION")
+	if err != nil {
+		t.Fatal(err)
+	}
 	test.HttpPageResult(t, test.HttpTestConfig{
 		Url:             "http://localhost:53843/admin",
-		RequiredContent: []string{"Downloads remaining"},
+		RequiredContent: []string{"Downloads remaining", "Gokapi v" + strings.TrimSpace(string(version)) + "</a>", `href="https://github.com/erathaowl/Gokapi"`},
+		ExcludedContent: []string{`href="https://github.com/Forceu/Gokapi"`},
 		IsHtml:          true,
 		Cookies: []test.Cookie{{
 			Name:  "session_token",

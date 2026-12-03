@@ -63,12 +63,12 @@ The workflow builds the selected branch of this fork, including all its customiz
 
 | Build | Tags |
 | --- | --- |
-| `master` (push, nightly or manual without custom tag) | `latest`, `2.4.1` (current `FORK_VERSION`), `dev`, `master` |
-| First successful master build of a new fork version | Immutable `v2.4.1-fork` and matching GitHub Release, in addition to the moving tags |
+| `master` (push, nightly or manual without custom tag) | `latest`, `2.4.2` (current `FORK_VERSION`), `dev`, `master` |
+| First successful master build of a new fork version | Immutable `v2.4.2-fork` and matching GitHub Release, in addition to the moving tags |
 | Other branch, e.g. `feature/totp` | `feature-totp` |
 | Manual run with `tag=testing` | `testing` only |
 
-`latest` always follows tested fork master. The numeric version tag follows master at the current fork version; the `vX.Y.Z-fork` image and GitHub source tag remain immutable. The fork version is independent of the upstream application version displayed by Gokapi. Branch names are sanitized to valid Docker tags. Stable aliases and release tags cannot be overwritten by non-master builds.
+`latest` always follows tested fork master. The numeric version tag follows master at the current fork version; the `vX.Y.Z-fork` image and GitHub source tag remain immutable. The web footer displays the fork version embedded from `FORK_VERSION` and links to this repository. Upstream API and CLI version metadata remain independent. Branch names are sanitized to valid Docker tags. Stable aliases and release tags cannot be overwritten by non-master builds.
 
 Open [Build custom Gokapi images](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml), select the desired branch and optionally specify a Docker tag. Leave the input empty for the default tags.
 
