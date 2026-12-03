@@ -237,8 +237,14 @@ func TestInitialSetup(t *testing.T) {
 	test.CompletesWithinTime(t, RunIfFirstStart, 3*time.Second)
 	testconfiguration.Delete()
 	go func() {
-		time.Sleep(1 * time.Second)
-		srv.Shutdown(context.Background())
+		waitForServer(t, true)
+		if server := srv.Load(); server != nil {
+			if err := server.Shutdown(context.Background()); err != nil {
+				t.Error(err)
+			}
+		} else {
+			t.Error("setup server is missing")
+		}
 	}()
 	RunIfFirstStart()
 	test.IsEqualBool(t, isInitialSetup, true)
@@ -318,7 +324,13 @@ func TestRunConfigModification(t *testing.T) {
 			ResultCode:      401,
 		})
 		time.Sleep(1 * time.Second)
-		srv.Shutdown(context.Background())
+		if server := srv.Load(); server != nil {
+			if err := server.Shutdown(context.Background()); err != nil {
+				t.Error(err)
+			}
+		} else {
+			t.Error("setup server is missing")
+		}
 		finish <- true
 	}()
 	RunConfigModification()
@@ -359,6 +371,10 @@ func TestIntegration(t *testing.T) {
 	test.FileDoesNotExist(t, "test/config.json")
 	go RunIfFirstStart()
 	waitForServer(t, true)
+	firstServer := srv.Load()
+	if firstServer == nil {
+		t.Fatal("initial setup server is missing")
+	}
 
 	test.HttpPageResult(t, test.HttpTestConfig{
 		Url:             "http://localhost:53842/admin",
@@ -427,6 +443,10 @@ func TestIntegration(t *testing.T) {
 
 	go RunConfigModification()
 	waitForServer(t, true)
+	secondServer := srv.Load()
+	if secondServer == nil || secondServer == firstServer {
+		t.Fatal("reconfiguration reused the initial setup server")
+	}
 
 	credentialUsername = "test"
 	credentialPassword = "testpw"
@@ -498,6 +518,10 @@ func TestIntegration(t *testing.T) {
 
 	go RunConfigModification()
 	waitForServer(t, true)
+	thirdServer := srv.Load()
+	if thirdServer == nil || thirdServer == firstServer || thirdServer == secondServer {
+		t.Fatal("reconfiguration reused a previous setup server")
+	}
 
 	credentialUsername = "test"
 	credentialPassword = "testpw"
