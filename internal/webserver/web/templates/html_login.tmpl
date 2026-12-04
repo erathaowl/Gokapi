@@ -9,7 +9,7 @@
 			<form method="post" action="./login" id="form" name="form" onSubmit="submitForm()">
 			    <div class="mb-3">
 				<input type="text" class="form-control mx-auto" style="max-width: 300px;" 
-				       autocomplete="username" placeholder="Username" value="{{.User}}" id="username">
+				       autocomplete="{{if .PasskeysAvailable}}username webauthn{{else}}username{{end}}" placeholder="Username" value="{{.User}}" id="username">
 				<input type="hidden" id="uname_hidden" name="username">
 			    </div>
 
@@ -38,6 +38,14 @@
 			    </div>
 				<input type="hidden" id="csrf-token" name="csrf-token" value="{{.CsrfToken}}">
 			</form>
+            {{if .PasskeysAvailable}}
+            <div class="mt-3" id="passkey-login" hidden>
+                <p class="text-center text-secondary mb-2">or</p>
+                <button type="button" class="btn btn-outline-secondary w-100" id="passkey-login-button"><i class="bi bi-fingerprint"></i> Sign in with passkey</button>
+                <p id="passkey-login-status" class="small mt-2" role="status" aria-live="polite"></p>
+            </div>
+            <script src="./js/passkey.js?v={{template "version_number"}}" defer></script>
+            {{end}}
 			<br><br>
 			<a href="./forgotpw">Forgot password</a></p>
 		  </div>

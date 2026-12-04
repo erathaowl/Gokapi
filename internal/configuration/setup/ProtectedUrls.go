@@ -6,4 +6,4 @@ package setup
 
 // protectedUrls contains a list of URLs that need to be protected if authentication is disabled.
 // This list will be displayed during the setup
-var protectedUrls = []string{"/account/security", "/account/security/totp/confirm", "/account/security/totp/disable", "/account/security/totp/recovery/regenerate", "/account/security/totp/reset", "/account/security/totp/setup", "/admin", "/apiKeys", "/auth/token", "/changePassword", "/downloadPresigned", "/e2eSetup", "/filerequests", "/logs", "/uploadChunk", "/uploadStatus", "/users"}
+var protectedUrls = []string{"/account/security", "/account/security/passkey/delete", "/account/security/passkey/register/begin", "/account/security/passkey/register/finish", "/account/security/passkey/rename", "/account/security/passkey/reset", "/account/security/totp/confirm", "/account/security/totp/disable", "/account/security/totp/recovery/regenerate", "/account/security/totp/reset", "/account/security/totp/setup", "/admin", "/apiKeys", "/auth/token", "/changePassword", "/downloadPresigned", "/e2eSetup", "/filerequests", "/logs", "/uploadChunk", "/uploadStatus", "/users"}

@@ -1,0 +1,70 @@
+{{define "passkey_auth_fields"}}
+<label class="form-label">Current password
+    <input type="password" name="password" autocomplete="current-password" required class="form-control">
+</label>
+{{if .Enabled}}
+<label class="form-label">Authenticator or recovery code
+    <input type="text" name="code" autocomplete="one-time-code" maxlength="64" required class="form-control">
+</label>
+{{end}}
+{{end}}
+
+{{define "passkey_settings"}}
+<section class="card bg-dark border-secondary mb-3" id="passkey-settings">
+    <div class="card-body">
+        <h4><i class="bi bi-fingerprint"></i> Passkeys</h4>
+        <p>Sign in without a password using your device or a compatible security key. Password and TOTP remain available for recovery.</p>
+        <div id="passkey-settings-status" role="status" aria-live="polite" class="small mb-2"></div>
+        {{range .Passkeys}}
+        <div class="border rounded p-3 mb-2">
+            <strong>{{.Name}}</strong>
+            <p class="small text-white-50 mb-2">Domain: {{.RPID}} · Created: {{.Created}} · Last used: {{.LastUsed}}</p>
+            <details class="mb-2">
+                <summary>Rename</summary>
+                <form method="post" action="./account/security/passkey/rename" data-passkey-action="rename" class="mt-2 d-grid gap-2">
+                    <input type="hidden" name="id" value="{{.ID}}">
+                    <label class="form-label">Name
+                        <input type="text" name="name" value="{{.Name}}" maxlength="80" required class="form-control">
+                    </label>
+                    <button class="btn btn-outline-light" type="submit">Save name</button>
+                </form>
+            </details>
+            <details>
+                <summary class="text-danger">Remove</summary>
+                <form method="post" action="./account/security/passkey/delete" data-passkey-action="delete" class="mt-2 d-grid gap-2">
+                    <input type="hidden" name="id" value="{{.ID}}">
+                    {{template "passkey_auth_fields" $}}
+                    <button class="btn btn-outline-danger" type="submit">Remove passkey</button>
+                </form>
+            </details>
+        </div>
+        {{else}}
+        <p class="text-white-50">No passkeys registered.</p>
+        {{end}}
+        <details id="passkey-add">
+            <summary>Add passkey</summary>
+            <form method="post" action="./account/security/passkey/register/begin" data-passkey-action="register" class="mt-3 d-grid gap-2">
+                <label class="form-label">Name
+                    <input type="text" name="name" placeholder="My phone or security key" maxlength="80" required class="form-control">
+                </label>
+                {{template "passkey_auth_fields" .}}
+                <button class="btn btn-primary" type="submit"><i class="bi bi-plus"></i> Add passkey</button>
+            </form>
+        </details>
+        {{if .PasskeyResetTargets}}
+        <hr>
+        <h5>Administrative passkey recovery</h5>
+        <form method="post" action="./account/security/passkey/reset" data-passkey-action="reset" class="d-grid gap-2">
+            <label class="form-label">Account
+                <select name="target" class="form-select" required>
+                    {{range .PasskeyResetTargets}}<option value="{{.Id}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>{{end}}
+                </select>
+            </label>
+            {{template "passkey_auth_fields" .}}
+            <button type="submit" class="btn btn-outline-danger">Reset selected account's passkeys</button>
+        </form>
+        {{end}}
+    </div>
+</section>
+<script src="./js/passkey.js?v={{template "version_number"}}" defer></script>
+{{end}}

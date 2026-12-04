@@ -149,6 +149,9 @@ document.getElementById("recovery-toggle").addEventListener("click", function ()
             {{end}}
         </div>
     </section>
+    {{if .PasskeysAvailable}}
+    {{template "passkey_settings" .}}
+    {{end}}
     {{if .ResetTargets}}
     <section class="card bg-dark border-secondary">
         <div class="card-body">

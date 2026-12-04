@@ -5,7 +5,7 @@
 [![Coverage](https://img.shields.io/badge/Go%20Coverage-83%25-brightgreen.svg?longCache=true&style=flat)](https://github.com/jpoles1/gopherbadger)
 [![Custom image build](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml/badge.svg)](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml)
 
-This is a customized fork of [Forceu/Gokapi](https://github.com/Forceu/Gokapi), adding configurable upload limits, file previews, TOTP authentication and automated Docker images in [GitHub Container Registry](https://github.com/erathaowl/Gokapi/pkgs/container/gokapi).
+This is a customized fork of [Forceu/Gokapi](https://github.com/Forceu/Gokapi), adding configurable upload limits, file previews, TOTP authentication, native passkeys and automated Docker images in [GitHub Container Registry](https://github.com/erathaowl/Gokapi/pkgs/container/gokapi).
 
 **Gokapi** is a modern, self-hosted alternative to Firefox Send that puts you in control of your file sharing. Built with Go, it combines simplicity with powerful features like automatic file expiration, end-to-end encryption, and flexible cloud storage support.
 
@@ -47,9 +47,13 @@ The public download page includes an optional **Preview** button for images, pla
 
 Opening a preview counts as one download. The **Save file** button then saves the already loaded bytes without using another download. Existing password and expiry checks still apply. Files requiring client-side decryption are not previewed; their existing encrypted download flow remains unchanged. Object-storage previews require CORS to permit the download request. Unsupported formats or codecs can still be downloaded normally.
 
+## Native passkeys
+
+With internal authentication and an HTTPS public Server URL, open **Security** to register one or more WebAuthn passkeys. Sign in without a username or password using a password manager, Windows Hello, a compatible hardware security key or a nearby phone (browser-managed QR flow). Enrollment requires your current password and, if enabled, your TOTP or recovery code. See [passkey setup and recovery](docs/passkeys.md).
+
 ## Two-factor authentication (TOTP)
 
-With internal username/password authentication and a configured HTTPS server URL, each user can enable TOTP under **Security**. Scan the QR code with a standard authenticator, confirm one code, and store the ten single-use recovery codes securely. Subsequent logins require the password and a valid authenticator or recovery code. Changing MFA settings revokes previous sessions and temporary API tokens; permanent API keys and public file shares are unaffected.
+With internal username/password authentication and a configured HTTPS server URL, each user can enable TOTP under **Security**. Scan the QR code with a standard authenticator, confirm one code, and store the ten single-use recovery codes securely. Subsequent password logins require a valid authenticator or recovery code. An enrolled, user-verified passkey is an alternative to password + TOTP. Changing MFA settings revokes previous sessions and temporary API tokens; permanent API keys and public file shares are unaffected.
 
 TOTP credentials are encrypted and persisted in SQLite or Redis. Back up the database together with the private `totp.key` file in the persistent configuration directory. See [TOTP setup, recovery and operational precautions](docs/totp.md).
 
@@ -63,8 +67,8 @@ The workflow builds the selected branch of this fork, including all its customiz
 
 | Build | Tags |
 | --- | --- |
-| `master` (push, nightly or manual without custom tag) | `latest`, `2.4.2` (current `FORK_VERSION`), `dev`, `master` |
-| First successful master build of a new fork version | Immutable `v2.4.2-fork` and matching GitHub Release, in addition to the moving tags |
+| `master` (push, nightly or manual without custom tag) | `latest`, `2.5.0` (current `FORK_VERSION`), `dev`, `master` |
+| First successful master build of a new fork version | Immutable `v2.5.0-fork` and matching GitHub Release, in addition to the moving tags |
 | Other branch, e.g. `feature/totp` | `feature-totp` |
 | Manual run with `tag=testing` | `testing` only |
 

@@ -31,6 +31,7 @@ import (
 	"github.com/forceu/gokapi/internal/webserver"
 	"github.com/forceu/gokapi/internal/webserver/authentication"
 	"github.com/forceu/gokapi/internal/webserver/authentication/totp"
+	"github.com/forceu/gokapi/internal/webserver/authentication/passkey"
 	"github.com/forceu/gokapi/internal/webserver/ssl"
 )
 
@@ -53,6 +54,10 @@ func main() {
 	handleDbMigration(passedFlags)
 
 	showVersion(passedFlags)
+	if passedFlags.ResetPasskeys != "" {
+		resetPasskeysOffline(passedFlags.ResetPasskeys)
+		return
+	}
 	if passedFlags.ResetTotp != "" {
 		resetTotpOffline(passedFlags.ResetTotp)
 		return
@@ -69,6 +74,11 @@ func main() {
 	checkIfUserExists()
 	if err := totp.CheckKey(); err != nil {
 		fmt.Println("TOTP startup check failed:", err)
+		osExit(1)
+		return
+	}
+	if err := passkey.ReconcileOrigin(); err != nil {
+		fmt.Println("Passkey startup check failed:", err)
 		osExit(1)
 		return
 	}
@@ -114,6 +124,31 @@ func resetTotpOffline(username string) {
 	}
 	totp.RevokeAccess(user.Id)
 	logging.LogTotpChange("reset by local operator", user, user)
+	fmt.Println("TOTP reset completed for", user.Name)
+}
+
+func resetPasskeysOffline(username string) {
+	env := environment.New()
+	if _, err := os.Stat(env.ConfigPath); err != nil {
+		fmt.Println("Cannot load existing configuration:", err)
+		osExit(1)
+		return
+	}
+	configuration.Load()
+	configuration.ConnectDatabase()
+	defer database.Close()
+	user, ok := database.GetUserByName(username)
+	if !ok {
+		fmt.Println("Unknown account")
+		osExit(1)
+		return
+	}
+	if _, err := passkey.Reset(user.Id); err != nil {
+		fmt.Println("Passkey reset failed:", err)
+		osExit(1)
+		return
+	}
+	logging.LogPasskeyChange("reset by local operator", user, user)
 	fmt.Println("TOTP reset completed for", user.Name)
 }
 

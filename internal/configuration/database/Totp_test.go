@@ -19,7 +19,10 @@ func TestTotpDatabaseMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.SaveUser(models.User{Id:50, Name:"migrate-mfa"}, false)
-	state := models.TotpCredential{Revision:"revision", Generation:"generation", EncryptedSecret:[]byte("ciphertext"), LastUsedStep:20, RecoveryCodeHashes:[]string{"hash"}}
+	state := models.TotpCredential{Revision:"revision", Generation:"generation", EncryptedSecret:[]byte("ciphertext"), LastUsedStep:20, RecoveryCodeHashes:[]string{"hash"},
+		PasskeyUserHandle: []byte("stable-handle"),
+		Passkeys: []models.PasskeyCredential{{ID: "credential", RPID: "example.test", Name: "Device", Data: []byte("{}"), CreatedAt: 123, LastUsedAt: 456}},
+		SecurityChangedAt: 1234}
 	if ok, err := db.CompareAndSwapTotp(50, "", state); err != nil || !ok {
 		t.Fatal("could not write source state", err)
 	}
@@ -32,7 +35,10 @@ func TestTotpDatabaseMigration(t *testing.T) {
 	}
 	defer db.Close()
 	stored, err := db.GetTotp(50)
-	if err != nil || stored.Generation != state.Generation || stored.Revision != state.Revision || string(stored.EncryptedSecret) != "ciphertext" || stored.LastUsedStep != 20 || len(stored.RecoveryCodeHashes) != 1 {
+	if err != nil || stored.Generation != state.Generation || stored.Revision != state.Revision || string(stored.EncryptedSecret) != "ciphertext" || stored.LastUsedStep != 20 || len(stored.RecoveryCodeHashes) != 1 ||
+		string(stored.PasskeyUserHandle) != "stable-handle" || len(stored.Passkeys) != 1 ||
+		stored.Passkeys[0].ID != "credential" || stored.Passkeys[0].LastUsedAt != 456 ||
+		stored.SecurityChangedAt != 1234 {
 		t.Fatal("MFA state was not preserved through migration", err)
 	}
 }
