@@ -121,6 +121,151 @@ jobs:
           GOKAPI_AWS_BUCKET=gokapi GOKAPI_AWS_REGION=eu-central-1 GOKAPI_AWS_KEY=keyid GOKAPI_AWS_KEY_SECRET=secret go test ./... -count=1 -tags=test,awstest
           go test -race -count=1 -tags=test,noaws ./internal/webserver/authentication/... ./internal/configuration/database/dbabstraction
 
+      - name: Test native passkey flow in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gokapi-passkey-browser" --no-save --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/gokapi-passkey-browser/node_modules/.bin/playwright" install chromium --with-deps
+          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^TestPasskeyBrowser
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Authenticate to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare immutable fork release
+        id: release
+        if: steps.resolve.outputs.master_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.resolve.outputs.image }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+
+          source_commit="$(git rev-parse HEAD)"
+          existing="$(git ls-remote --tags origin "refs/tags/$RELEASE_TAG")"
+          add_image=false
+          create_release=false
+
+          if [[ -n "$existing" ]]; then
+            git fetch --no-tags origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+            tagged_commit="$(git rev-parse "$RELEASE_TAG^{commit}")"
+            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              if ! docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" >/dev/null 2>&1; then
+                echo "::error::The immutable release image is missing. Restore it from its tagged commit."
+                exit 1
+              fi
+              echo "Keeping existing immutable release $RELEASE_TAG."
+            else
+              if [[ "$tagged_commit" != "$source_commit" ]]; then
+                echo "::error::An unfinished release points to another commit. Rerun its original build first."
+                exit 1
+              fi
+              create_release=true
+              if ! docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" >/dev/null 2>&1; then
+                add_image=true
+              fi
+            fi
+          else
+            if docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" >/dev/null 2>&1; then
+              echo "::error::The immutable Docker tag exists without its source tag."
+              exit 1
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$RELEASE_TAG" -f sha="$source_commit" >/dev/null
+            add_image=true
+            create_release=true
+          fi
+
+          echo "add_image=$add_image" >> "$GITHUB_OUTPUT"
+          echo "create_release=$create_release" >> "$GITHUB_OUTPUT"
+
+      - name: Build Linux binaries
+        run: |
+          set -euo pipefail
+          mkdir -p bin
+          flags="-s -w -X github.com/forceu/gokapi/internal/environment.IsDocker=true -X github.com/forceu/gokapi/internal/environment.Builder=CustomGitHubActions"
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" \
+              go build -ldflags "$flags" -o "bin/gokapi-$arch" ./cmd/gokapi
+          done
+
+      - name: Publish multi-platform image
+        env:
+          IMAGE: ${{ steps.resolve.outputs.image }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          TAGS: ${{ steps.resolve.outputs.tags }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+          ADD_IMAGE: ${{ steps.release.outputs.add_image }}
+        run: |
+          set -euo pipefail
+          read -r -a names <<< "$TAGS"
+          if [[ "$ADD_IMAGE" == true ]]; then
+            names+=("$RELEASE_TAG")
+          fi
+          tags=()
+          for name in "${names[@]}"; do
+            tags+=(--tag "$IMAGE:$name")
+          done
+
+          docker buildx build \
+            --file docker/Dockerfile.custom \
+            --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            "${tags[@]}" \
+            --push .
+
+      - name: Create GitHub Release
+        if: steps.release.outputs.create_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.resolve.outputs.image }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" | awk '/^Digest:/ && !found {print $2; found=1}')"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Unable to identify the published release manifest."
+            exit 1
+          fi
+
+          {
+            echo "Gokapi fork version $VERSION."
+            echo
+            if [[ "$VERSION" == 2.4.0 ]]; then
+              echo "- Optional per-user TOTP with QR enrollment and single-use recovery codes."
+              echo "- Replay protection, encrypted secrets, and SQLite/Redis support."
+              echo "- Administrative and local CLI recovery."
+              echo "- Branch-based Docker builds and custom manual tags."
+              echo
+            fi
+            if [[ "$VERSION" == 2.5.0 ]]; then
+              echo "- Native WebAuthn passkeys, including browser-managed cross-device sign-in."
+              echo "- Account enrollment, multiple credentials, rename, revocation and administrator recovery."
+              echo "- Shared atomic SQLite/Redis security state and session invalidation."
+              echo
+            fi
+            echo "- Source commit: $GITHUB_SHA"
+            echo "- Docker image: $IMAGE:$RELEASE_TAG"
+            echo "- Docker digest: $digest"
+            echo "- Platforms: linux/amd64, linux/arm64"
+          } > "$RUNNER_TEMP/release-notes.md"
+
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Gokapi $VERSION (fork)" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes --latest
+          echo "Published $RELEASE_TAG ($digest)." >> "$GITHUB_STEP_SUMMARY"
+
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 

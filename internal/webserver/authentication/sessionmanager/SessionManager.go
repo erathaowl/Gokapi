@@ -160,7 +160,8 @@ func GenerationMatches(r *http.Request, userId int) bool {
 		return true
 	}
 	origin, _, ok := configuration.PasskeyOrigin()
-	return ok && len(state.Passkeys) > 0 && generation == passkeyGeneration(origin, state.Generation)
+	return ok && len(state.Passkeys) > 0 && state.PasskeySessionOrigin == origin &&
+		generation == passkeyGeneration(origin, state.Generation)
 }
 
 func createSession(w http.ResponseWriter, isOauth bool, OAuthRecheckInterval, userId int, forcedExpiry int64, generation string) {

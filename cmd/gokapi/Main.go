@@ -77,6 +77,11 @@ func main() {
 		osExit(1)
 		return
 	}
+	if err := passkey.ReconcileOrigin(); err != nil {
+		fmt.Println("Passkey startup check failed:", err)
+		osExit(1)
+		return
+	}
 	encryption.Init(*configuration.Get())
 	authentication.Init(configuration.Get().Authentication)
 	createSsl(passedFlags)
@@ -143,7 +148,6 @@ func resetPasskeysOffline(username string) {
 		osExit(1)
 		return
 	}
-	totp.RevokeAccess(user.Id)
 	logging.LogPasskeyChange("reset by local operator", user, user)
 	fmt.Println("TOTP reset completed for", user.Name)
 }

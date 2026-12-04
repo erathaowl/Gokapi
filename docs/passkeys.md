@@ -1,6 +1,6 @@
 # Native passkeys
 
-Passkeys are available to existing local accounts when the configured public Server URL uses HTTPS and a DNS hostname. OAuth2/OIDC, trusted-header and disabled authentication are unchanged. Passkeys are enabled by default; set `GOKAPI_PASSKEY_ENABLED=false` to disable their use without deleting registrations. A passkey-derived session is invalid when the feature is disabled or the configured public origin changes.
+Passkeys are available to existing local accounts when the configured public Server URL uses HTTPS and a DNS hostname. OAuth2/OIDC, trusted-header and disabled authentication are unchanged. Passkeys are enabled by default; set `GOKAPI_PASSKEY_ENABLED=false` to disable their use without deleting registrations. A passkey-derived session is invalid when the feature is disabled or the configured public origin changes. On startup, a change to the effective origin revokes all local sessions and temporary API tokens for affected accounts, so previously invalidated sessions cannot reappear when the setting is restored.
 
 ## Enrollment and login
 

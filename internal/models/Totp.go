@@ -12,6 +12,7 @@ type TotpCredential struct {
 	RecoveryCodeHashes []string
 	EnabledAt          int64
 	PasskeyUserHandle  []byte
+	PasskeySessionOrigin string
 	Passkeys           []PasskeyCredential
 	SecurityChangedAt  int64
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/forceu/gokapi/internal/configuration/database"
 	"github.com/forceu/gokapi/internal/models"
 	"github.com/forceu/gokapi/internal/webserver/authentication/sessionmanager"
+	"github.com/forceu/gokapi/internal/webserver/authentication/passkey"
 	"github.com/forceu/gokapi/internal/webserver/authentication/totp"
 	"github.com/fxamacker/cbor/v2"
 )
@@ -192,6 +193,13 @@ func TestPasskeyAuthenticationLifecycle(t *testing.T) {
 	passkeySession:=totpResponseCookie(w,"session_token")
 	if passkeySession==nil||!strings.HasPrefix(passkeySession.Value,"pk-") {t.Fatal("passkey session missing")}
 	if _,ok:=sessionmanager.IsValidSession(httptest.NewRecorder(),pkRequest(t,"/admin",nil,passkeySession),false,0);!ok {t.Fatal("invalid passkey session")}
+	// Disabling through a non-HTTPS URL at startup must make a prior session
+	// permanently unusable, even when HTTPS and the same RP are restored.
+	config.ServerUrl="http://passkeys.example.test/"
+	if err:=passkey.ReconcileOrigin();err!=nil {t.Fatal(err)}
+	config.ServerUrl=passkeyTestOrigin+"/"
+	if err:=passkey.ReconcileOrigin();err!=nil {t.Fatal(err)}
+	if _,ok:=sessionmanager.IsValidSession(httptest.NewRecorder(),pkRequest(t,"/admin",nil,passkeySession),false,0);ok {t.Fatal("passkey session resurrected after origin change")}
 	if w=pkCall(t,finishPasskeyLogin,loginFinish,assertion,challenge);w.Code==http.StatusOK {t.Fatal("assertion replay accepted")}
 	state,err=database.GetTotp(user.Id)
 	if err!=nil||state.Passkeys[0].LastUsedAt==0 {t.Fatal("usage not persisted",err)}
@@ -202,10 +210,29 @@ func TestPasskeyAuthenticationLifecycle(t *testing.T) {
 	enabled,recovery,valid,err:=totp.Enroll(user.Id,state.Generation,secret,testTotpCode(secret,step),time.Now())
 	if err!=nil||!valid||len(enabled.Passkeys)!=1||!enabled.Enabled() {t.Fatal("TOTP enrollment lost passkeys",err)}
 	if _,ok:=sessionmanager.IsValidSession(httptest.NewRecorder(),pkRequest(t,"/admin",nil,passkeySession),false,0);ok {t.Fatal("old passkey session survived TOTP change")}
+	// Forced password changes block otherwise valid passkey assertions.
+	current, _ := database.GetUser(user.Id)
+	current.ResetPassword = true
+	database.SaveUser(current,false)
+	opts,challenge=startLogin()
+	w=pkCall(t,finishPasskeyLogin,loginFinish,authenticator.assertion(t,opts,passkeyTestOrigin,passkeyTestRPID,5,false),challenge)
+	if w.Code==http.StatusOK {t.Fatal("forced password reset bypassed")}
+	current.ResetPassword = false
+	database.SaveUser(current,false)
 	opts,challenge=startLogin()
 	w=pkCall(t,finishPasskeyLogin,loginFinish,authenticator.assertion(t,opts,passkeyTestOrigin,passkeyTestRPID,5,false),challenge)
 	if w.Code!=http.StatusOK {t.Fatal("passkey cannot replace password + TOTP",w.Body.String())}
 	session=totpResponseCookie(w,"session_token")
+	// Register a second credential with fresh password and a recovery code.
+	w=pkCall(t,registerBegin,regBegin,map[string]any{"name":"Second device","password":password,"code":recovery[1]},session)
+	secondOptions:=pkOptions(t,w)
+	if secondOptions["user"].(map[string]any)["id"]!=authenticator.handle {t.Fatal("unstable account handle")}
+	var second softwarePasskey
+	w=pkCall(t,registerFinish,regFinish,second.registration(t,secondOptions),session,totpResponseCookie(w,passkeyCookie))
+	if w.Code!=http.StatusOK {t.Fatal("second registration failed",w.Body.String())}
+	session=totpResponseCookie(w,"session_token")
+	state,err=database.GetTotp(user.Id)
+	if err!=nil||len(state.Passkeys)!=2 {t.Fatal("second credential not persisted",err)}
 	if w=pkCall(t,mutate,"/account/security/passkey/delete",map[string]any{"id":state.Passkeys[0].ID,"password":password},session);w.Code!=http.StatusUnauthorized {t.Fatal("removal bypassed TOTP")}
 	if w=pkCall(t,mutate,"/account/security/passkey/rename",map[string]any{"id":state.Passkeys[0].ID,"name":"Renamed"},session);w.Code!=http.StatusOK {t.Fatal("rename failed",w.Body.String())}
 	opts,challenge=startLogin()
@@ -213,7 +240,24 @@ func TestPasskeyAuthenticationLifecycle(t *testing.T) {
 	w=pkCall(t,mutate,"/account/security/passkey/delete",map[string]any{"id":state.Passkeys[0].ID,"password":password,"code":recovery[0]},session)
 	if w.Code!=http.StatusOK {t.Fatal("authorized revocation failed",w.Body.String())}
 	state,err=database.GetTotp(user.Id)
-	if err!=nil||!state.Enabled()||len(state.Passkeys)!=0 {t.Fatal("removal did not preserve TOTP",err)}
+	if err!=nil||!state.Enabled()||len(state.Passkeys)!=1||state.Passkeys[0].Name!="Second device" {t.Fatal("removal did not preserve TOTP and other credentials",err)}
 	if w=pkCall(t,finishPasskeyLogin,loginFinish,body,challenge);w.Code==http.StatusOK {t.Fatal("revoked credential accepted")}
 	if _,ok:=sessionmanager.IsValidSession(httptest.NewRecorder(),pkRequest(t,"/admin",nil,session),false,0);ok {t.Fatal("revocation left an active session")}
+	opts,challenge=startLogin()
+	w=pkCall(t,finishPasskeyLogin,loginFinish,second.assertion(t,opts,passkeyTestOrigin,passkeyTestRPID,5,false),challenge)
+	if w.Code!=http.StatusOK {t.Fatal("second credential no longer usable",w.Body.String())}
+	targetSession:=totpResponseCookie(w,"session_token")
+	database.SaveUser(models.User{Name:"passkey-admin-test",Password:configuration.HashPassword(password,false,""),UserLevel:models.UserLevelAdmin,Permissions:models.UserPermissionAll},true)
+	admin,ok:=database.GetUserByName("passkey-admin-test")
+	if !ok {t.Fatal("missing admin account")}
+	t.Cleanup(func(){totp.RevokeAccess(admin.Id);database.DeleteUser(admin.Id)})
+	adminRecorder:=httptest.NewRecorder()
+	sessionmanager.CreateSessionForGeneration(adminRecorder,admin.Id,"")
+	adminSession:=totpResponseCookie(adminRecorder,"session_token")
+	resetFields:=map[string]any{"target":user.Id,"password":password}
+	if w=pkCall(t,mutate,"/account/security/passkey/reset",resetFields,targetSession);w.Code==http.StatusOK {t.Fatal("self reset accepted")}
+	if w=pkCall(t,mutate,"/account/security/passkey/reset",resetFields,adminSession);w.Code!=http.StatusOK {t.Fatal("admin reset failed",w.Body.String())}
+	state,err=database.GetTotp(user.Id)
+	if err!=nil||len(state.Passkeys)!=0||!state.Enabled() {t.Fatal("admin reset lost TOTP",err)}
+	if _,ok:=sessionmanager.IsValidSession(httptest.NewRecorder(),pkRequest(t,"/admin",nil,targetSession),false,0);ok {t.Fatal("admin reset left active session")}
 }

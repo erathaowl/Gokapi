@@ -134,6 +134,9 @@ func Register(u User, rpID, name string, credential *webauthn.Credential) (model
 	if err != nil { return state, err }
 	next := state
 	next.PasskeyUserHandle = u.Handle
+	origin, currentRP, available := configuration.PasskeyOrigin()
+	if !available || currentRP != rpID { return state, ErrInvalid }
+	next.PasskeySessionOrigin = origin
 	next.Passkeys = append(next.Passkeys, models.PasskeyCredential{
 		ID: id, RPID: rpID, Name: strings.TrimSpace(name), Data: data, CreatedAt: time.Now().Unix(),
 	})
@@ -185,6 +188,21 @@ func Remove(userID int, state models.TotpCredential, id string) (models.TotpCred
 		}
 	}
 	return state, ErrInvalid
+}
+
+// ReconcileOrigin runs before the server starts, so disabling or changing the
+// public origin permanently invalidates old passkey sessions even if reverted.
+func ReconcileOrigin() error {
+	origin, _, _ := configuration.PasskeyOrigin()
+	for _, account := range database.GetAllUsers() {
+		state, err := database.GetTotp(account.Id)
+		if err != nil { return err }
+		if len(state.Passkeys) == 0 || state.PasskeySessionOrigin == origin { continue }
+		next := state
+		next.PasskeySessionOrigin = origin
+		if _, err := totp.ChangeSecurityState(account.Id, state, next); err != nil { return err }
+	}
+	return nil
 }
 
 // Reset removes all credentials while preserving the TOTP configuration.

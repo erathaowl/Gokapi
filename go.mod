@@ -3,6 +3,8 @@ module github.com/forceu/gokapi
 go 1.27.4
 
 require (
+	github.com/Kodeworks/golang-image-ico v0.0.0-20141118225523-73f0f4cfade9
+	github.com/NYTimes/gziphandler v1.1.1
 	github.com/alicebob/miniredis/v2 v2.40.0
 	github.com/aws/aws-sdk-go v1.55.8
 	github.com/caarlos0/env/v6 v6.10.1
@@ -13,8 +15,6 @@ require (
 	github.com/jinzhu/copier v0.4.0
 	github.com/johannesboyne/gofakes3 v1.2.0
 	github.com/juju/ratelimit v1.0.2
-	github.com/Kodeworks/golang-image-ico v0.0.0-20141118225523-73f0f4cfade9
-	github.com/NYTimes/gziphandler v1.1.1
 	github.com/schollz/progressbar/v3 v3.19.1
 	github.com/secure-io/sio-go v0.3.1
 	github.com/shirou/gopsutil/v4 v4.26.10
