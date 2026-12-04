@@ -24,9 +24,33 @@ async function main() {
         await register.locator('input[name="password"]').fill(password);
         await register.getByRole("button",{name:"Add passkey"}).click();
         await page.getByText("Virtual authenticator",{exact:true}).waitFor();
+        const successfulAssertion = response => response.url().endsWith("/login/passkey/finish") &&
+            response.request().method() === "POST" && response.status() === 200;
+        assert.equal(await page.evaluate(() => PublicKeyCredential.isConditionalMediationAvailable()), true,
+            "The pinned browser must support conditional mediation");
+        await Promise.all([
+            page.waitForResponse(successfulAssertion),
+            page.goto(origin+"/logout")
+        ]);
+        await page.waitForURL("**/admin");
+        assert.match(await page.locator("body").innerText(),/Authenticated dashboard/);
+        console.log("Conditional mediation login passed");
+
+        // Test the explicit button independently of the automatic conditional request.
+        await page.addInitScript(() => {
+            if (typeof PublicKeyCredential !== "undefined") {
+                Object.defineProperty(PublicKeyCredential, "isConditionalMediationAvailable", {
+                    configurable: true, value: async () => false
+                });
+            }
+        });
         await page.goto(origin+"/logout");
         await page.waitForURL("**/login");
-        await Promise.all([page.waitForURL("**/admin"),page.getByRole("button",{name:"Sign in with passkey"}).click()]);
+        await Promise.all([
+            page.waitForResponse(successfulAssertion),
+            page.waitForURL("**/admin"),
+            page.getByRole("button",{name:"Sign in with passkey"}).click()
+        ]);
         assert.match(await page.locator("body").innerText(),/Authenticated dashboard/);
         await page.goto(origin+"/account/security");
         await page.getByText("Rename",{exact:true}).click();

@@ -19,14 +19,14 @@ jobs:
           cache-dependency-path: go.sum
       - run: go mod verify
       - run: go generate ./...
+      - name: Test native passkey flow in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gokapi-passkey-browser" --no-save --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/gokapi-passkey-browser/node_modules/.bin/playwright" install chromium --with-deps
+          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^TestPasskeyBrowser$'
       - run: go test ./... -parallel 8 -count=1 --tags=test,awsmock
       - run: go test ./... -parallel 8 -count=1 --tags=test,noaws
       - run: go test ./... --tags=test,noaws,integration -count=1
       - run: GOKAPI_AWS_BUCKET="gokapi" GOKAPI_AWS_REGION="eu-central-1" GOKAPI_AWS_KEY="keyid" GOKAPI_AWS_KEY_SECRET="secret" go test ./...  --tags=test,awstest -count=1
       - name: Test authentication and MFA persistence with race detector
         run: go test -race -count=1 -tags=test,noaws ./internal/webserver/authentication/... ./internal/configuration/database/dbabstraction
-      - name: Test native passkey flow in Chromium
-        run: |
-          npm install --prefix "$RUNNER_TEMP/gokapi-passkey-browser" --no-save --ignore-scripts playwright@1.56.1
-          "$RUNNER_TEMP/gokapi-passkey-browser/node_modules/.bin/playwright" install chromium --with-deps
-          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^TestPasskeyBrowser$'
