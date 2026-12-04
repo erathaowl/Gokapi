@@ -64,6 +64,8 @@
                                     {{ if $.IsInternalAuth }}
                                     <span class="badge {{if eq .TotpStatus "Enabled"}}bg-success{{else}}bg-secondary{{end}}" title="Two-factor authentication">TOTP: {{ .TotpStatus }}</span>
                                     {{ if .CanResetTotp }}<a class="btn btn-outline-light btn-sm" href="./account/security?reset={{ .User.Id }}">Reset TOTP</a>{{ end }}
+                                    {{ if .PasskeyCount }}<span class="badge bg-secondary">Passkeys: {{ .PasskeyCount }}</span>{{ end }}
+                                    {{ if .CanResetPasskeys }}<a class="btn btn-outline-light btn-sm" href="./account/security?reset={{ .User.Id }}#passkey-settings">Reset passkeys</a>{{ end }}
                                     {{ end }}
                                 </td>
                                 <td  id="userlevel_{{ .User.Id }}">{{ .User.GetReadableUserLevel }}</td>

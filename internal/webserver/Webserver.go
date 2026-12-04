@@ -1006,6 +1006,10 @@ func (u *AdminView) convertGlobalConfig(view int, user models.User) *AdminView {
 				default:
 					userWithUploads.TotpStatus = "Disabled"
 				}
+				if configuration.PasskeysAvailable() && err == nil {
+					userWithUploads.PasskeyCount = len(state.Passkeys)
+					userWithUploads.CanResetPasskeys = userWithUploads.PasskeyCount > 0 && canResetTotp(user, userEntry)
+				}
 			}
 			// Otherwise the user is not shown as online, if /users is opened as first page
 			if userEntry.Id == user.Id {
@@ -1103,6 +1107,8 @@ type userInfo struct {
 	User         models.User
 	TotpStatus   string
 	CanResetTotp bool
+	PasskeyCount int
+	CanResetPasskeys bool
 }
 
 // Handling of /publicUpload

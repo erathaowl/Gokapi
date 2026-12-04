@@ -10,7 +10,7 @@ TOTP is optional for each account and available only for Gokapi's internal usern
 4. Confirm a valid code. Enrollment expires after five minutes and does not enable MFA until confirmed.
 5. Copy or download the ten recovery codes. Store them offline or in a trusted password manager.
 
-Every subsequent local login requires the password and an authenticator code or an unused recovery code. A code is accepted at most once per time step, with one interval of clock skew. The server limits attempts per account and IP, and pending challenges expire after five minutes or five attempts. Keep the system clock synchronized using NTP.
+Every subsequent password login requires an authenticator code or an unused recovery code. A user-verified registered passkey provides an alternative login path; see [native passkeys](passkeys.md). A code is accepted at most once per time step, with one interval of clock skew. The server limits attempts per account and IP, and pending challenges expire after five minutes or five attempts. Keep the system clock synchronized using NTP.
 
 Use Security to regenerate recovery codes or disable MFA. Both actions require your password and a valid factor. Regeneration invalidates all previous recovery codes. Changes revoke prior sessions and temporary API keys; you receive a new session after successful self-service changes. Persistent API keys remain independent credentials.
 

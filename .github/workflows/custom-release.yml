@@ -112,7 +112,7 @@ jobs:
       - name: Generate assets and run all test suites
         run: |
           set -euo pipefail
-          node --test tests/file_preview.test.cjs
+          node --test tests/file_preview.test.cjs tests/passkey.test.cjs
           go mod tidy
           go generate ./...
           go test ./... -parallel 8 -count=1 -tags=test,awsmock
@@ -242,6 +242,12 @@ jobs:
               echo "- Replay protection, encrypted secrets, and SQLite/Redis support."
               echo "- Administrative and local CLI recovery."
               echo "- Branch-based Docker builds and custom manual tags."
+              echo
+            fi
+            if [[ "$VERSION" == 2.5.0 ]]; then
+              echo "- Native WebAuthn passkeys, including browser-managed cross-device sign-in."
+              echo "- Account enrollment, multiple credentials, rename, revocation and administrator recovery."
+              echo "- Shared atomic SQLite/Redis security state and session invalidation."
               echo
             fi
             echo "- Source commit: $GITHUB_SHA"
