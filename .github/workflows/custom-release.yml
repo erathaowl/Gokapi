@@ -113,7 +113,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test tests/file_preview.test.cjs tests/passkey.test.cjs
-          go mod tidy
+          go mod verify
           go generate ./...
           go test ./... -parallel 8 -count=1 -tags=test,awsmock
           go test ./... -parallel 8 -count=1 -tags=test,noaws
