@@ -147,11 +147,12 @@ func Enroll(userId int, generation, secret, code string, now time.Time) (models.
 		return state, nil, false, err
 	}
 	codes, hashes := newRecoveryCodes()
-	next := models.TotpCredential{
-		EncryptedSecret: encrypted, LastUsedStep: step,
-		RecoveryCodeHashes: hashes, EnabledAt: now.Unix(),
-	}
-	next, err = changeState(userId, state, next)
+	next := state
+	next.EncryptedSecret = encrypted
+	next.LastUsedStep = step
+	next.RecoveryCodeHashes = hashes
+	next.EnabledAt = now.Unix()
+	next, err = ChangeSecurityState(userId, state, next)
 	return next, codes, err == nil, err
 }
 
@@ -162,7 +163,12 @@ func Reset(userId int) (models.TotpCredential, error) {
 	if err != nil || !state.Enabled() {
 		return state, err
 	}
-	return changeState(userId, state, models.TotpCredential{})
+	next := state
+	next.EncryptedSecret = nil
+	next.LastUsedStep = 0
+	next.RecoveryCodeHashes = nil
+	next.EnabledAt = 0
+	return ChangeSecurityState(userId, state, next)
 }
 
 // Regenerate replaces all recovery codes after caller reauthentication.
@@ -177,13 +183,15 @@ func Regenerate(userId int) (models.TotpCredential, []string, error) {
 	codes, hashes := newRecoveryCodes()
 	next := state
 	next.RecoveryCodeHashes = hashes
-	next, err = changeState(userId, state, next)
+	next, err = ChangeSecurityState(userId, state, next)
 	return next, codes, err
 }
 
-// The generation prevents even concurrently renewed old session cookies from becoming valid again.
-func changeState(userId int, previous, next models.TotpCredential) (models.TotpCredential, error) {
+// ChangeSecurityState atomically changes local authentication state and revokes
+// sessions and temporary API tokens. Callers must hold the user lock.
+func ChangeSecurityState(userId int, previous, next models.TotpCredential) (models.TotpCredential, error) {
 	next.Generation = randomToken()
+	next.SecurityChangedAt = time.Now().UnixNano()
 	next.Revision = randomToken()
 	ok, err := database.CompareAndSwapTotp(userId, previous.Revision, next)
 	if err != nil {

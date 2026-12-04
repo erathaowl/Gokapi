@@ -25,7 +25,9 @@ func TestTotpAtomicPersistence(t *testing.T) {
 		if err != nil || state.Revision != "" {
 			t.Fatal("new user already has MFA state", err)
 		}
-		initial := models.TotpCredential{Revision: "initial", Generation: "generation", EncryptedSecret: []byte("encrypted")}
+		initial := models.TotpCredential{Revision: "initial", Generation: "generation", EncryptedSecret: []byte("encrypted"),
+			PasskeyUserHandle: []byte("stable-handle"),
+			Passkeys: []models.PasskeyCredential{{ID: "credential", RPID: "example.test", Name: "Device", Data: []byte("{}")}}}
 		if ok, err := db.CompareAndSwapTotp(42, "", initial); err != nil || !ok {
 			t.Fatal("enrollment failed", err)
 		}
@@ -52,7 +54,7 @@ func TestTotpAtomicPersistence(t *testing.T) {
 			t.Fatalf("expected one successful claim, got %d", successes.Load())
 		}
 		stored, err := db.GetTotp(42)
-		if err != nil || stored.LastUsedStep != 100 {
+		if err != nil || stored.LastUsedStep != 100 || len(stored.Passkeys) != 1 || stored.Passkeys[0].ID != "credential" {
 			t.Fatal("credential update not persisted", err)
 		}
 		db.Close()

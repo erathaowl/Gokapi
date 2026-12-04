@@ -1,6 +1,8 @@
 package models
 
-// TotpCredential is private authentication state, separate from user API models.
+// TotpCredential is the private local authentication state, separate from user API models.
+// Passkeys share the revision and security generation with TOTP so that credential
+// changes are atomic across both authentication methods.
 // Disabled credentials retain their generation to invalidate older sessions.
 type TotpCredential struct {
 	Revision           string
@@ -9,6 +11,9 @@ type TotpCredential struct {
 	LastUsedStep       int64
 	RecoveryCodeHashes []string
 	EnabledAt          int64
+	PasskeyUserHandle  []byte
+	Passkeys           []PasskeyCredential
+	SecurityChangedAt  int64
 }
 
 func (c TotpCredential) Enabled() bool {
