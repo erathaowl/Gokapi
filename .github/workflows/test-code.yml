@@ -17,6 +17,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      - name: Resolve pinned Go dependencies
+        run: |
+          go mod tidy
+          git diff -- go.mod go.sum
       - run: go generate ./...
       - run: go test ./... -parallel 8 -count=1 --tags=test,awsmock
       - run: go test ./... -parallel 8 -count=1 --tags=test,noaws

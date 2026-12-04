@@ -18,6 +18,16 @@ var failedApiKeyLimiter = newLimiter()
 var failedSetupLogin = newLimiter()
 var totpAccountLimiter = newLimiter()
 var totpIPLimiter = newLimiter()
+var passkeyIPLimiter = newLimiter()
+var passkeyAccountLimiter = newLimiter()
+
+// AllowPasskey bounds anonymous requests and attempts against a known account.
+func AllowPasskey(userKey, ip string) bool {
+	if userKey == "" {
+		return passkeyIPLimiter.Get(limiterKey(ip), rate.Every(time.Second), 30).Allow()
+	}
+	return passkeyAccountLimiter.Get(userKey, rate.Every(5*time.Second), 10).Allow()
+}
 
 // isUnitTest must be false and is only set to true for running test units
 // If true, rate limiting is disabled

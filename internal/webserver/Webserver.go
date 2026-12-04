@@ -125,6 +125,13 @@ func Start() {
 	mux.HandleFunc("/index", showIndex)
 	mux.HandleFunc("/login", showLogin)
 	mux.HandleFunc("/login/totp", showTotpLogin)
+	mux.HandleFunc("/login/passkey/begin", beginPasskeyLogin)
+	mux.HandleFunc("/login/passkey/finish", finishPasskeyLogin)
+	mux.HandleFunc("/account/security/passkey/register/begin", requireLogin(beginPasskeyRegistration, false, false))
+	mux.HandleFunc("/account/security/passkey/register/finish", requireLogin(finishPasskeyRegistration, false, false))
+	mux.HandleFunc("/account/security/passkey/rename", requireLogin(changePasskeys, false, false))
+	mux.HandleFunc("/account/security/passkey/delete", requireLogin(changePasskeys, false, false))
+	mux.HandleFunc("/account/security/passkey/reset", requireLogin(changePasskeys, false, false))
 	mux.HandleFunc("/account/security", requireLogin(showAccountSecurity, true, false))
 	mux.HandleFunc("/account/security/totp/setup", requireLogin(changeTotpSettings, true, false))
 	mux.HandleFunc("/account/security/totp/confirm", requireLogin(changeTotpSettings, true, false))
@@ -297,6 +304,7 @@ func serveE2EWasm(w http.ResponseWriter, r *http.Request) {
 // Handling of /logout
 func doLogout(w http.ResponseWriter, r *http.Request) {
 	clearTotpPending(w, r)
+	clearPasskeyPending(w, r)
 	authentication.Logout(w, r)
 }
 
@@ -442,10 +450,15 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 				mfaError(w, err)
 				return
 			}
+			next, err := totp.ChangeSecurityState(user.Id, state, state)
+			if err != nil {
+				mfaError(w, err)
+				return
+			}
 			database.SaveUser(user, false)
-			totp.RevokeAccess(user.Id)
 			clearTotpPending(w, r)
-			sessionmanager.CreateSessionForGeneration(w, user.Id, state.Generation)
+			clearPasskeyPending(w, r)
+			sessionmanager.CreateSessionForGeneration(w, user.Id, next.Generation)
 			redirect(w, r, "admin")
 			return
 		}
@@ -638,12 +651,14 @@ func showLogin(w http.ResponseWriter, r *http.Request) {
 		PublicName:    configuration.Get().PublicName,
 		CustomContent: customStaticInfo,
 		CsrfToken:     csrftoken.Generate(w, csrftoken.TypeLogin),
+		PasskeysAvailable: configuration.PasskeysAvailable(),
 	})
 	helper.CheckIgnoreTimeout(err)
 }
 
 // LoginView contains variables for the login template
 type LoginView struct {
+	PasskeysAvailable bool
 	IsFailedLogin  bool
 	IsFailedCsfr   bool
 	IsAdminView    bool

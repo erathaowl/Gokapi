@@ -275,6 +275,11 @@ func LogTotpChange(action string, target, actor models.User) {
 	createLogEntry(categoryAuth, fmt.Sprintf("TOTP %s for %s (#%d) by %s (#%d)", action, target.Name, target.Id, actor.Name, actor.Id), true)
 }
 
+// LogPasskeyChange records authentication events without credential data.
+func LogPasskeyChange(action string, target, actor models.User) {
+	createLogEntry(categoryAuth, fmt.Sprintf("Passkey %s for %s (#%d) by %s (#%d)", action, target.Name, target.Id, actor.Name, actor.Id), true)
+}
+
 // LogUserCreation adds a log entry to indicate that a user was created. Non-blocking
 func LogUserCreation(modifiedUser, userEditor models.User) {
 	createLogEntry(categoryAuth, fmt.Sprintf("%s (#%d) was created by %s (user #%d)",

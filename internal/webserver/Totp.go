@@ -98,6 +98,7 @@ func mfaError(w http.ResponseWriter, err error) {
 }
 
 func startLocalLogin(w http.ResponseWriter, r *http.Request, authenticated models.User) {
+	clearPasskeyPending(w, r)
 	id := strconv.Itoa(authenticated.Id)
 	apimutex.Lock(apimutex.TypeUser, id)
 	defer apimutex.Unlock(apimutex.TypeUser, id)
@@ -230,6 +231,9 @@ type resetTotpTarget struct {
 }
 
 type accountSecurityView struct {
+	PasskeysAvailable bool
+	Passkeys []passkeyView
+	PasskeyResetTargets []resetTotpTarget
 	PublicName      string
 	BaseHref        string
 	CsrfToken       string
@@ -256,6 +260,10 @@ func renderAccountSecurity(w http.ResponseWriter, r *http.Request, user models.U
 		Username: user.Name, Enabled: state.Enabled(), RecoveryCount: len(state.RecoveryCodeHashes),
 		RecoveryCodes: codes, Message: message, IsError: isError,
 	}
+	view.PasskeysAvailable = configuration.PasskeysAvailable()
+	if view.PasskeysAvailable {
+		view.Passkeys = passkeyViews(state)
+	}
 	if pending.Kind == "enroll" && pendingMatches(pending, user, state) && !state.Enabled() {
 		view.Secret = pending.Secret
 		view.ProvisioningURI = totp.ProvisioningURI(view.PublicName, user.Name, pending.Secret)
@@ -270,6 +278,9 @@ func renderAccountSecurity(w http.ResponseWriter, r *http.Request, user models.U
 			if err != nil {
 				mfaError(w, err)
 				return
+			}
+			if view.PasskeysAvailable && len(targetState.Passkeys) != 0 {
+				view.PasskeyResetTargets = append(view.PasskeyResetTargets, resetTotpTarget{target.Id, target.Name, target.Id == selected})
 			}
 			if targetState.Enabled() {
 				view.ResetTargets = append(view.ResetTargets, resetTotpTarget{target.Id, target.Name, target.Id == selected})

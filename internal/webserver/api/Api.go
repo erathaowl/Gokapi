@@ -1048,7 +1048,15 @@ func apiResetPassword(w http.ResponseWriter, r requestParser, user models.User, 
 		password = helper.GenerateRandomString(configuration.GetEnvironment().MinLengthPassword + 2)
 		userToEdit.Password = configuration.HashPassword(password, false, "")
 	}
-	totp.RevokeAccess(userToEdit.Id)
+	state, err := database.GetTotp(userToEdit.Id)
+	if err != nil {
+		http.Error(w, "Unable to update authentication state", http.StatusServiceUnavailable)
+		return
+	}
+	if _, err := totp.ChangeSecurityState(userToEdit.Id, state, state); err != nil {
+		http.Error(w, "Unable to update authentication state", http.StatusServiceUnavailable)
+		return
+	}
 	database.SaveUser(userToEdit, false)
 	resultStruct := struct {
 		Result      string `json:"Result"`

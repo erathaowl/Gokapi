@@ -124,6 +124,18 @@ func CreateSessionForGeneration(w http.ResponseWriter, userId int, generation st
 	createSession(w, false, 0, userId, 0, generation)
 }
 
+// CreatePasskeySession binds a session to the current public origin and security generation.
+func CreatePasskeySession(w http.ResponseWriter, userId int, generation string) {
+	origin, _, ok := configuration.PasskeyOrigin()
+	if ok {
+		createSession(w, false, 0, userId, 0, passkeyGeneration(origin, generation))
+	}
+}
+
+func passkeyGeneration(origin, generation string) string {
+	return "pk-" + helper.Sha256Sum(origin+":"+generation)
+}
+
 func cookieGeneration(token string) string {
 	generation, _, found := strings.Cut(token, ".")
 	if !found {
@@ -140,7 +152,15 @@ func GenerationMatches(r *http.Request, userId int) bool {
 		return false
 	}
 	state, err := database.GetTotp(userId)
-	return err == nil && cookieGeneration(cookie.Value) == state.Generation
+	if err != nil {
+		return false
+	}
+	generation := cookieGeneration(cookie.Value)
+	if generation == state.Generation {
+		return true
+	}
+	origin, _, ok := configuration.PasskeyOrigin()
+	return ok && len(state.Passkeys) > 0 && generation == passkeyGeneration(origin, state.Generation)
 }
 
 func createSession(w http.ResponseWriter, isOauth bool, OAuthRecheckInterval, userId int, forcedExpiry int64, generation string) {
