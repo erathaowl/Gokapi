@@ -5,7 +5,7 @@
 [![Coverage](https://img.shields.io/badge/Go%20Coverage-83%25-brightgreen.svg?longCache=true&style=flat)](https://github.com/jpoles1/gopherbadger)
 [![Custom image build](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml/badge.svg)](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml)
 
-This is a customized fork of [Forceu/Gokapi](https://github.com/Forceu/Gokapi), adding configurable upload limits, file previews, TOTP authentication, native passkeys and automated Docker images in [GitHub Container Registry](https://github.com/erathaowl/Gokapi/pkgs/container/gokapi).
+This is a customized fork of [Forceu/Gokapi](https://github.com/Forceu/Gokapi), adding configurable upload limits, file previews, TOTP authentication, native passkeys, mobile clipboard uploads and automated Docker images in [GitHub Container Registry](https://github.com/erathaowl/Gokapi/pkgs/container/gokapi).
 
 **Gokapi** is a modern, self-hosted alternative to Firefox Send that puts you in control of your file sharing. Built with Go, it combines simplicity with powerful features like automatic file expiration, end-to-end encryption, and flexible cloud storage support.
 
@@ -40,6 +40,12 @@ environment:
 ```
 
 The defaults are 1 download and 14 days when the variables are unset. Set either variable to `0` for an unlimited number of downloads or no expiration. These values apply to uploads through the web interface and API requests that omit the corresponding parameter. Explicit upload limits take precedence, and the web interface keeps any existing preferences stored in the browser.
+
+## Clipboard uploads
+
+Copy text, a link, an image or a file in another app, then open Gokapi and tap **Paste from clipboard** on the upload page or a public file request. Desktop Ctrl/Cmd+V continues to work. If the browser denies clipboard access, touch and hold the displayed paste field and choose Paste. Clipboard access requires HTTPS for the button; the native paste field also works where programmatic reading is unavailable.
+
+Text and links become UTF-8 text files. Images and other binary files are uploaded when the browser exposes their bytes. Safari on iOS and Chrome on Android may expose only text or images, especially when copying from a file manager. Use the existing file picker for documents or other files that cannot be pasted. Admin uploads start immediately with the current upload settings; public file requests require clicking **Upload Files**.
 
 ## File previews
 

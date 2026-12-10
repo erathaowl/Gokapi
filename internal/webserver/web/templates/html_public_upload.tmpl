@@ -47,6 +47,7 @@
             <p class="mb-0 opacity-75">or paste or click to select</p>
             <input type="file" id="fileInput" class="d-none" multiple>
           </label>
+          {{ template "clipboard_upload" . }}
           <div id="fileList" class="pu-file-list"></div>
           <div class="text-center mt-4">
             <button class="btn btn-upload-custom" disabled onClick="initUpload();" id="uploadbutton">

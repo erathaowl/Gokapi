@@ -26,6 +26,7 @@ function checkIfE2EKeyIsSet() {
             }
             getE2EInfo();
             dropzoneObject.enable();
+            document.getElementById("pasteClipboardButton").disabled = false;
             document.getElementById("uploadBoxTitle").innerText = "Drag & drop files here";
             document.getElementById("uploadBoxSubtitle").innerText = "or paste or click to upload with end-to-end encryption";
         });

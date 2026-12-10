@@ -24,6 +24,10 @@ Uploading new files
 
 To upload, drag and drop a file, folder or multiple files to the Upload Zone. You can also directly paste an image or text from the clipboard. If you want to change the default expiry conditions, this has to be done before uploading. For each file an entry in the table will appear with a download link.
 
+On iOS Safari, Android Chrome and desktop browsers, use **Paste from clipboard** to read text, links, images and any files the browser exposes. The browser may prompt for permission. If access is unavailable, touch and hold the displayed paste field and select Paste. Desktop Ctrl/Cmd+V still works outside regular input fields.
+
+The programmatic clipboard API requires HTTPS (or localhost). Text and links are saved as UTF-8 text files; binary data is uploaded with the available MIME type and filename, or a generated filename. Some mobile apps and browsers expose only text or images when copying files. Use the existing file picker for unsupported documents. Set expiry, password and download limits before pasting: admin uploads start immediately and follow the existing encryption settings.
+
 Identical files are deduplicated, which means if you upload a file twice, it will only be stored once.
 
 Sharing files
@@ -59,6 +63,8 @@ General
 ----------------
 
 The File Requests page allows you to create secure, invitation-only upload links. These links enable external users to send files directly to your server without needing an account.
+
+Recipients can also use **Paste from clipboard** with the same browser limitations described above. Pasted content is queued with selected or dropped files and is sent only after clicking **Upload Files**. Existing size, count and expiry limits apply.
 
 .. warning::
    If end-to-end encryption (Level 3) is enabled on your server, File Requests **bypass it**. Files uploaded through a File Request link are stored without end-to-end encryption. Standard server-side encryption (Levels 1 and 2) is still applied if configured.

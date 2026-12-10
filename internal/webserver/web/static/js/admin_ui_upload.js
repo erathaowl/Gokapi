@@ -61,45 +61,18 @@ function initDropzone() {
             if (isE2EEnabled) {
                 dropzoneObject.disable();
                 setE2eUpload();
+            } else {
+                document.getElementById("pasteClipboardButton").disabled = false;
             }
         },
     };
 
 
-    document.onpaste = function(event) {
-        if (dropzoneObject.disabled) {
-            return;
-        }
-        const activeElement = document.activeElement;
-        // disable upload on paste if edit field with data-allow-regular-paste is selected or the calendar view (with placeholder attribute)
-        if (activeElement && (activeElement.hasAttribute('data-allow-regular-paste') || activeElement.hasAttribute('placeholder'))) {
-            return;
-        }
-
-        var items = (event.clipboardData || event.originalEvent.clipboardData).items;
-        for (let index in items) {
-            var item = items[index];
-            if (item.kind === 'file') {
-                dropzoneObject.addFile(item.getAsFile());
-            }
-            if (item.kind === 'string') {
-                item.getAsString(function(s) {
-                    // If a picture was copied from a website, the origin information might be submitted, which is filtered with this regex out
-                    const pattern = /<img *.+>/gi;
-                    if (pattern.test(s) === false) {
-                        let blob = new Blob([s], {
-                            type: 'text/plain'
-                        });
-                        let file = new File([blob], "Pasted Text.txt", {
-                            type: "text/plain",
-                            lastModified: new Date(0)
-                        });
-                        dropzoneObject.addFile(file);
-                    }
-                });
-            }
-        }
-    };
+    initClipboardUpload(
+        files => files.forEach(file => dropzoneObject.addFile(file)),
+        () => !!dropzoneObject && !dropzoneObject.disabled &&
+            !document.getElementById("pasteClipboardButton").disabled
+    );
 
     window.addEventListener('beforeunload', (event) => {
         if (isUploading) {

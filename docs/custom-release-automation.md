@@ -21,12 +21,12 @@ Use the workflow's branch selector for manual builds. A custom tag overrides the
 
 ## Validation
 
-The workflow runs the preview JavaScript tests, asset generation, the existing Go test suites for local storage, AWS mock, integration and AWS test configuration, and race detection for authentication and database abstraction. It then builds the AMD64 and ARM64 binaries and publishes a multi-platform Docker manifest. Any failing test blocks publication.
+The workflow runs the preview, passkey and clipboard JavaScript tests, asset generation, the existing Go test suites for local storage, AWS mock, integration and AWS test configuration, and race detection for authentication and database abstraction. It then builds the AMD64 and ARM64 binaries and publishes a multi-platform Docker manifest. Any failing test blocks publication.
 
 Run the same tests locally:
 
 ```bash
-node --test tests/file_preview.test.cjs
+node --test tests/file_preview.test.cjs tests/passkey.test.cjs tests/clipboard_upload.test.cjs
 go generate ./...
 go test ./... -parallel 8 -count=1 -tags=test,awsmock
 go test ./... -parallel 8 -count=1 -tags=test,noaws
