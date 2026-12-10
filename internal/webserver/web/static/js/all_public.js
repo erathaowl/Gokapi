@@ -147,3 +147,149 @@ function insertReadableSizeTwoOutputs(bytes, id, idUnit) {
 *
 **/
 var Base64={_keyStr:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",encode:function(r){var t,e,o,a,h,n,c,d="",C=0;for(r=Base64._utf8_encode(r);C<r.length;)a=(t=r.charCodeAt(C++))>>2,h=(3&t)<<4|(e=r.charCodeAt(C++))>>4,n=(15&e)<<2|(o=r.charCodeAt(C++))>>6,c=63&o,isNaN(e)?n=c=64:isNaN(o)&&(c=64),d=d+this._keyStr.charAt(a)+this._keyStr.charAt(h)+this._keyStr.charAt(n)+this._keyStr.charAt(c);return d},decode:function(r){var t,e,o,a,h,n,c="",d=0;for(r=r.replace(/[^A-Za-z0-9\+\/\=]/g,"");d<r.length;)t=this._keyStr.indexOf(r.charAt(d++))<<2|(a=this._keyStr.indexOf(r.charAt(d++)))>>4,e=(15&a)<<4|(h=this._keyStr.indexOf(r.charAt(d++)))>>2,o=(3&h)<<6|(n=this._keyStr.indexOf(r.charAt(d++))),c+=String.fromCharCode(t),64!=h&&(c+=String.fromCharCode(e)),64!=n&&(c+=String.fromCharCode(o));return c=Base64._utf8_decode(c)},_utf8_encode:function(r){r=r.replace(/\r\n/g,"\n");for(var t="",e=0;e<r.length;e++){var o=r.charCodeAt(e);o<128?t+=String.fromCharCode(o):o>127&&o<2048?(t+=String.fromCharCode(o>>6|192),t+=String.fromCharCode(63&o|128)):(t+=String.fromCharCode(o>>12|224),t+=String.fromCharCode(o>>6&63|128),t+=String.fromCharCode(63&o|128))}return t},_utf8_decode:function(r){for(var t="",e=0,o=c1=c2=0;e<r.length;)(o=r.charCodeAt(e))<128?(t+=String.fromCharCode(o),e++):o>191&&o<224?(c2=r.charCodeAt(e+1),t+=String.fromCharCode((31&o)<<6|63&c2),e+=2):(c2=r.charCodeAt(e+1),c3=r.charCodeAt(e+2),t+=String.fromCharCode((15&o)<<12|(63&c2)<<6|63&c3),e+=3);return t}};
+
+
+// Clipboard uploads use the same File objects as the file picker.
+function clipboardTextToFile(text) {
+    if (!text) return null;
+    const isLink = /^https?:\/\/[^\s]+$/i.test(text.trim());
+    return new File([text], isLink ? "pasted-link.txt" : "pasted-text.txt", { type: "text/plain" });
+}
+
+function clipboardBlobToFile(blob, type = blob.type) {
+    if (blob.name) return blob;
+    const extensions = {
+        "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif",
+        "image/webp": "webp", "image/avif": "avif", "image/heic": "heic",
+        "image/heif": "heif", "image/bmp": "bmp", "image/tiff": "tiff",
+        "image/svg+xml": "svg", "application/pdf": "pdf",
+        "application/zip": "zip", "application/json": "json",
+        "audio/mpeg": "mp3", "audio/wav": "wav", "audio/ogg": "ogg",
+        "video/mp4": "mp4", "video/webm": "webm"
+    };
+    const mime = blob.type || type || "application/octet-stream";
+    const category = mime.split("/")[0];
+    const prefix = ["image", "audio", "video"].includes(category) ? category : "file";
+    return new File([blob], "pasted-" + prefix + "." + (extensions[mime] || "bin"), { type: mime });
+}
+
+function getPastedFiles(data) {
+    if (!data) return [];
+    // A clipboard can expose the same files through both lists.
+    const files = Array.from(data.files || []).filter(Boolean);
+    if (files.length) return files.map(file => clipboardBlobToFile(file));
+    for (const item of Array.from(data.items || [])) {
+        if (item.kind !== "file") continue;
+        const file = item.getAsFile();
+        if (file) files.push(clipboardBlobToFile(file, item.type));
+    }
+    if (files.length) return files;
+
+    // HTML and URL metadata often accompany a file or a plain-text copy.
+    const text = data.getData("text/plain") || data.getData("text/uri-list");
+    const file = clipboardTextToFile(text);
+    return file ? [file] : [];
+}
+
+async function readClipboardFiles(clipboard) {
+    if (!clipboard) return [];
+    if (typeof clipboard.read === "function") {
+        // Call read immediately, while the user's button activation is available.
+        const items = await clipboard.read();
+        const files = [];
+        for (const item of items) {
+            // Each ClipboardItem describes alternative formats of a single item.
+            const types = [
+                ...item.types.filter(type => type.startsWith("image/")),
+                ...item.types.filter(type => /^(application|audio|video)\//.test(type) &&
+                    type !== "application/xhtml+xml" && type !== "application/rtf"),
+                ...["text/plain", "text/uri-list"].filter(type => item.types.includes(type))
+            ];
+            for (const type of types) {
+                try {
+                    const blob = await item.getType(type);
+                    const file = type.startsWith("text/") ?
+                        clipboardTextToFile(await blob.text()) : clipboardBlobToFile(blob, type);
+                    if (file) {
+                        files.push(file);
+                        break;
+                    }
+                } catch (_) {
+                    // A representation may be advertised but unavailable. Try the next one.
+                }
+            }
+        }
+        return files;
+    }
+    if (typeof clipboard.readText === "function") {
+        const file = clipboardTextToFile(await clipboard.readText());
+        return file ? [file] : [];
+    }
+    return [];
+}
+
+function isRegularPasteTarget(target) {
+    return !!target && (target.isContentEditable ||
+        !!target.closest("input, textarea, select, [data-allow-regular-paste], [placeholder], .modal.show"));
+}
+
+function initClipboardUpload(addFiles, canUpload = () => true) {
+    const button = document.getElementById("pasteClipboardButton");
+    const fallback = document.getElementById("pasteClipboardFallback");
+    const status = document.getElementById("pasteClipboardStatus");
+    let reading = false;
+
+    function showFallback(message) {
+        status.textContent = message;
+        fallback.hidden = false;
+        fallback.focus();
+    }
+
+    function submit(files) {
+        if (!files.length || !canUpload()) return false;
+        addFiles(files);
+        fallback.hidden = true;
+        fallback.textContent = "";
+        status.textContent = "";
+        return true;
+    }
+
+    button.addEventListener("click", async () => {
+        if (reading || !canUpload()) return;
+        reading = true;
+        button.setAttribute("aria-busy", "true");
+        try {
+            const files = await readClipboardFiles(navigator.clipboard);
+            if (!submit(files) && canUpload()) {
+                showFallback("No supported clipboard content found. Try the native paste field below, or select a file.");
+            }
+        } catch (_) {
+            if (canUpload()) {
+                showFallback("Clipboard access is unavailable or was denied. Try the native paste field below.");
+            }
+        } finally {
+            reading = false;
+            button.removeAttribute("aria-busy");
+        }
+    });
+
+    document.addEventListener("paste", event => {
+        if (event.defaultPrevented) return;
+        const inFallback = !fallback.hidden && fallback.contains(event.target);
+        if (!inFallback && (isRegularPasteTarget(event.target) ||
+            isRegularPasteTarget(document.activeElement))) return;
+        if (!canUpload() || reading) {
+            if (inFallback) event.preventDefault();
+            return;
+        }
+        if (!event.clipboardData && !inFallback) return;
+        event.preventDefault();
+        if (!submit(getPastedFiles(event.clipboardData))) {
+            status.textContent = "No supported clipboard content found. Use the file picker for files your browser cannot paste.";
+        }
+    });
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = { clipboardTextToFile, clipboardBlobToFile, getPastedFiles, readClipboardFiles, isRegularPasteTarget };
+}

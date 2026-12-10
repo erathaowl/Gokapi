@@ -12,7 +12,7 @@ jobs:
       - name: checkout code
         uses: actions/checkout@v4
       - name: Test frontend helpers
-        run: node --test tests/file_preview.test.cjs tests/passkey.test.cjs
+        run: node --test tests/file_preview.test.cjs tests/passkey.test.cjs tests/clipboard_upload.test.cjs
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod

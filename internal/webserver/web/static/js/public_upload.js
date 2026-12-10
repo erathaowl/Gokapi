@@ -1,89 +1,7 @@
 function createUploadBox() {
 
     fileInput.addEventListener('change', () => {
-        Array.from(fileInput.files).forEach(file => {
-
-            if (file.size > MAX_FILE_SIZE) {
-                document.getElementById('span-modal-error').innerText =
-                    `The file "${file.name}" exceeds the maximum allowed size of ${formatSize(MAX_FILE_SIZE)}.`;
-                errorModal.show();
-                return;
-            }
-            const uuid = getUuid();
-
-            const item = document.createElement('div');
-            item.className = 'pu-file-item';
-            item.dataset.uuid = uuid;
-
-            const name = document.createElement('span');
-            name.textContent = file.name;
-            name.className = 'file-name';
-
-            const progressText = document.createElement('span');
-            progressText.className = 'upload-status';
-            progressText.textContent = 'Ready';
-
-            const progressBar = document.createElement('progress');
-            progressBar.className = 'upload-progress';
-
-            if (file.size == 0) {
-                progressBar.max = 1;
-            } else {
-                progressBar.max = file.size;
-            }
-            progressBar.value = 0;
-
-            const size = document.createElement('span');
-            size.className = 'file-size';
-            size.textContent = formatSize(file.size);
-
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.title = 'Remove';
-            removeBtn.className = 'btn btn-sm btn-link text-light p-0';
-            removeBtn.innerHTML = '<i class="bi bi-x-circle"></i>';
-            removeBtn.onclick = async () => {
-                filesMap.get(uuid).removed = true;
-                filesMap.get(uuid).status = 'removed';
-                const entry = filesMap.get(uuid);
-
-                // If currently uploading, abort
-                if (entry.controller) {
-                    entry.controller.abort();
-                }
-                item.remove();
-                updateUploadButtonState();
-
-                if (entry.serverUuid) {
-                    const reservedUuid = entry.serverUuid;
-                    entry.serverUuid = null;
-                    try {
-                        await unreserve(reservedUuid);
-                    } catch (e) {
-                        console.error("Unreserve failed", e);
-                    }
-                }
-            };
-
-            item.append(name, progressText, progressBar, size, removeBtn);
-            fileList.appendChild(item);
-
-            filesMap.set(uuid, {
-                uuid,
-                file,
-                removed: false,
-                status: 'pending',
-                controller: new AbortController(),
-                lastSpeed: "",
-                elements: {
-                    progressBar,
-                    progressText,
-                    removeBtn,
-                    item
-                }
-            });
-            updateUploadButtonState();
-        });
+        handleFiles(fileInput.files);
         // Allow re-selecting same files
         fileInput.value = '';
     });
@@ -116,35 +34,7 @@ function createUploadBox() {
         handleFiles(files);
     });
 
-    // --- Paste Functionality ---
-
-    window.addEventListener('paste', (e) => {
-        const items = e.clipboardData.items;
-        const files = [];
-
-        for (let i = 0; i < items.length; i++) {
-            // Handle Files (Images, etc)
-            if (items[i].kind === 'file') {
-                files.push(items[i].getAsFile());
-            }
-            // Handle Text pastes (converts text to a .txt file)
-            else if (items[i].kind === 'string' && items[i].type === 'text/plain') {
-                items[i].getAsString((text) => {
-                    const blob = new Blob([text], {
-                        type: 'text/plain'
-                    });
-                    const file = new File([blob], "pasted-text.txt", {
-                        type: 'text/plain'
-                    });
-                    handleFiles([file]);
-                });
-            }
-        }
-
-        if (files.length > 0) {
-            handleFiles(files);
-        }
-    });
+    initClipboardUpload(handleFiles);
 
 }
 
@@ -170,10 +60,89 @@ function setUnload() {
 }
 
 function handleFiles(files) {
-    const dataTransfer = new DataTransfer();
-    Array.from(files).forEach(file => dataTransfer.items.add(file));
-    fileInput.files = dataTransfer.files;
-    fileInput.dispatchEvent(new Event('change'));
+    Array.from(files).forEach(file => {
+
+        if (file.size > MAX_FILE_SIZE) {
+            document.getElementById('span-modal-error').innerText =
+                `The file "${file.name}" exceeds the maximum allowed size of ${formatSize(MAX_FILE_SIZE)}.`;
+            errorModal.show();
+            return;
+        }
+        const uuid = getUuid();
+
+        const item = document.createElement('div');
+        item.className = 'pu-file-item';
+        item.dataset.uuid = uuid;
+
+        const name = document.createElement('span');
+        name.textContent = file.name;
+        name.className = 'file-name';
+
+        const progressText = document.createElement('span');
+        progressText.className = 'upload-status';
+        progressText.textContent = 'Ready';
+
+        const progressBar = document.createElement('progress');
+        progressBar.className = 'upload-progress';
+
+        if (file.size == 0) {
+            progressBar.max = 1;
+        } else {
+            progressBar.max = file.size;
+        }
+        progressBar.value = 0;
+
+        const size = document.createElement('span');
+        size.className = 'file-size';
+        size.textContent = formatSize(file.size);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.title = 'Remove';
+        removeBtn.className = 'btn btn-sm btn-link text-light p-0';
+        removeBtn.innerHTML = '<i class="bi bi-x-circle"></i>';
+        removeBtn.onclick = async () => {
+            filesMap.get(uuid).removed = true;
+            filesMap.get(uuid).status = 'removed';
+            const entry = filesMap.get(uuid);
+
+            // If currently uploading, abort
+            if (entry.controller) {
+                entry.controller.abort();
+            }
+            item.remove();
+            updateUploadButtonState();
+
+            if (entry.serverUuid) {
+                const reservedUuid = entry.serverUuid;
+                entry.serverUuid = null;
+                try {
+                    await unreserve(reservedUuid);
+                } catch (e) {
+                    console.error("Unreserve failed", e);
+                }
+            }
+        };
+
+        item.append(name, progressText, progressBar, size, removeBtn);
+        fileList.appendChild(item);
+
+        filesMap.set(uuid, {
+            uuid,
+            file,
+            removed: false,
+            status: 'pending',
+            controller: new AbortController(),
+            lastSpeed: "",
+            elements: {
+                progressBar,
+                progressText,
+                removeBtn,
+                item
+            }
+        });
+        updateUploadButtonState();
+    });
 }
 
 function updateUploadButtonState() {

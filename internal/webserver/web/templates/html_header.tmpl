@@ -108,3 +108,15 @@
 {{ end }}
 {{end}}
 
+
+{{ define "clipboard_upload" }}
+<div class="mt-2 mb-3">
+    <button id="pasteClipboardButton" type="button" class="btn btn-outline-light w-100"{{ if .IsAdminView }} disabled{{ end }}>
+        <i class="bi bi-clipboard" aria-hidden="true"></i> Paste from clipboard
+    </button>
+    <div id="pasteClipboardStatus" class="small mt-2" role="status" aria-live="polite"></div>
+    <div id="pasteClipboardFallback" class="form-control mt-2 py-3" contenteditable="plaintext-only"
+         role="textbox" aria-label="Touch and hold here, then choose Paste" aria-multiline="true"
+         data-placeholder="Touch and hold here, then choose Paste" hidden></div>
+</div>
+{{ end }}
