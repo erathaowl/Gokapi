@@ -670,7 +670,7 @@ func apiConfigInfo(w http.ResponseWriter, _ requestParser, user models.User, _ m
 		MaxFilesize:               config.MaxFileSizeMB,
 		MaxChunksize:              config.ChunkSize,
 		EndToEndEncryptionEnabled: encryption.UserEncryptionLevel(user, config.Encryption.Level) == encryption.EndToEndEncryption,
-		EncryptionMode: user.EncryptionMode.String(),
+		EncryptionMode: user.EncryptionMode.Label(),
 		PlaintextUploadsAllowed: encryption.UserUploadAllowed(user, config.Encryption.Level, false),
 	})
 	helper.Check(err)
@@ -1307,11 +1307,11 @@ func apiE2eGet(w http.ResponseWriter, _ requestParser, user models.User, _ model
 		return
 	}
 	info := database.GetEnd2EndInfo(user.Id)
-	// If e2e is supported for upload requests at some point, this needs to be changed
-	files := getFilesForUser(user, false, true)
-	ids := make([]string, 0, len(files))
-	for _, file := range files {
-		if file.UploaderId == user.Id {
+	// Retain keys until the file metadata is physically removed, including
+	// pending deletions that can still be undone.
+	ids := make([]string, 0)
+	for _, file := range database.GetAllMetadata() {
+		if file.UserId == user.Id && file.Encryption.IsEndToEndEncrypted {
 			ids = append(ids, file.Id)
 		}
 	}
@@ -1636,6 +1636,6 @@ func apiUserEncryption(w http.ResponseWriter, r requestParser, actor models.User
 	target.EncryptionMode = request.Mode
 	database.SaveUser(target, false)
 	logging.LogUserEdit(target, currentActor)
-	log.Printf("Encryption policy for user %d changed by user %d: %s -> %s", target.Id, actor.Id, previous, target.EncryptionMode)
+	log.Printf("Encryption policy for user %d changed by user %d: %s -> %s", target.Id, actor.Id, previous.Label(), target.EncryptionMode.Label())
 	_, _ = io.WriteString(w, target.ToJson())
 }

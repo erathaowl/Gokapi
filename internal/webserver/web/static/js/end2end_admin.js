@@ -13,72 +13,74 @@ function displayError(err) {
     console.error('Caught exception', err);
 }
 
-function checkIfE2EKeyIsSet() {
-    if (!isE2EKeySet()) {
-        window.location = './e2eSetup';
-    } else {
-        loadWasm(function() {
-            let key = localStorage.getItem("e2ekey");
-            let err = GokapiE2ESetCipher(key);
-            if (err !== null) {
-                displayError(err);
-                return;
-            }
-            getE2EInfo();
-            dropzoneObject.enable();
-            document.getElementById("pasteClipboardButton").disabled = false;
-            document.getElementById("uploadBoxTitle").innerText = "Drag & drop files here";
-            document.getElementById("uploadBoxSubtitle").innerText = "or paste or click to upload with end-to-end encryption";
-        });
+function e2eeStorageKey() {
+    return "gokapi:e2e:" + window.gokapiUserId;
+}
+
+async function validateE2EKey(key) {
+    const err = GokapiE2ESetCipher(key);
+    if (err !== null) throw err;
+    await apiE2eMutexLockUnlock(false);
+    try {
+        const data = await apiE2eGet();
+        const parseError = GokapiE2EInfoParse(data);
+        if (parseError !== null) throw parseError;
+    } finally {
+        await apiE2eMutexLockUnlock(true);
     }
 }
 
-function getE2EInfo() {
-    apiE2eMutexLockUnlock(false)
-        .then(() => apiE2eGet())
-        .then(data => {
-            let err = GokapiE2EInfoParse(data);
-            if (err === null) {
-                GokapiE2EDecryptMenu();
-            } else {
-                displayError(err);
-                if (err.message === "cipher: message authentication failed") {
-                    invalidCipherRedirectConfim();
-                } else {
-                    displayError("Trying to get E2E info: " + data);
-                }
-            }
-        })
-        .catch(error => {
-            displayError("Trying to get E2E info: " + error);
-        })
-        .finally(() => {
-            apiE2eMutexLockUnlock(true).catch(error => {
-                console.error("Failed to release E2E mutex after read: " + error);
-            });
-        });
+function enableEncryptedUploader() {
+    if (!dropzoneObject) return;
+    dropzoneObject.enable();
+    document.getElementById("pasteClipboardButton").disabled = false;
+    document.getElementById("uploadBoxTitle").innerText = "Drag & drop files here";
+    document.getElementById("uploadBoxSubtitle").innerText = "or paste or click to upload with end-to-end encryption";
 }
 
+function showE2EEUnlock() {
+    const link = document.getElementById("e2ee-unlock");
+    if (link) link.hidden = false;
+}
+
+function checkIfE2EKeyIsSet() {
+    const currentKey = localStorage.getItem(e2eeStorageKey());
+    const legacyKey = localStorage.getItem("e2ekey");
+    const key = currentKey || legacyKey;
+    if (!key) {
+        if (isE2EEnabled) window.location = './e2eSetup';
+        else showE2EEUnlock();
+        return;
+    }
+    loadWasm(async function() {
+        try {
+            await validateE2EKey(key);
+            localStorage.setItem(e2eeStorageKey(), key);
+            if (!currentKey && legacyKey === key) localStorage.removeItem("e2ekey");
+            e2eeReady = true;
+            GokapiE2EDecryptMenu();
+            if (isE2EEnabled) enableEncryptedUploader();
+        } catch (err) {
+            e2eeReady = false;
+            displayError(err);
+            showE2EEUnlock();
+        }
+    });
+}
+
+async function getE2EInfo() {
+    if (!e2eeReady) return;
+    try {
+        await validateE2EKey(localStorage.getItem(e2eeStorageKey()));
+        GokapiE2EDecryptMenu();
+    } catch (err) {
+        displayError(err);
+    }
+}
 
 function storeE2EInfo(data) {
-    apiE2eStore(data)
-        .catch(error => {
-            displayError("Trying to store E2E info: " + error);
-        });
+    apiE2eStore(data).catch(displayError);
 }
-
-
-function invalidCipherRedirectConfim() {
-    if (confirm('It appears that an invalid end-to-end encryption key has been entered. Would you like to enter the correct one?')) {
-        window.location = './e2eSetup';
-    }
-}
-
-function isE2EKeySet() {
-    let key = localStorage.getItem("e2ekey");
-    return key !== null && key !== "";
-}
-
 
 function loadWasm(func) {
     const go = new Go(); // Defined in wasm_exec.js
@@ -139,7 +141,7 @@ function setE2eUpload() {
 
             let encryptedSize = GokapiE2EEncryptNew(files[0].upload.uuid, plainTextSize, filename);
             if (encryptedSize instanceof Error) {
-                displayError(encryptedSize);
+                dropzoneUploadError(files[0], encryptedSize);
                 return;
             }
 
@@ -164,51 +166,24 @@ function setE2eUpload() {
 
 
 function decryptFileEntries(fileMap) {
-    let datatable = $('#maintable').DataTable();
-    const rows = datatable.rows().nodes();
-
-    for (let i = 0; i < rows.length; i++) {
-        const cell = datatable.cell(i, 0).node();
-        const idAttr = $(cell).attr("id");
-        if (!idAttr) continue;
-
-
-        const id = idAttr.substring("cell-name-".length);
-        const entry = fileMap[id];
-        if (!entry) continue; // no matching file for this row
-
-        const filename = entry[0];
-        const cipher = entry[1];
-
-        // Column 0: filename
-        cell.textContent = filename;
-
-        // Column 5: update link
-        let urlNode = datatable.cell(i, 5).node();
-        let urlLink = urlNode.querySelector("a");
-        let url = urlLink.getAttribute("href");
-
-        if (!url.includes(cipher)) {
-            if (IncludeFilename) {
-                url = url.replace("/Encrypted%20File", "/" + encodeURIComponent(filename));
-            }
-            url += "#" + cipher;
-            urlLink.setAttribute("href", url);
-        }
-
-        // Column 6: update button and QR/email
-        let buttonNode = datatable.cell(i, 6).node();
-        let button = buttonNode.querySelector("button");
-        button.setAttribute("data-clipboard-text", url);
-
-        let qrElem = document.getElementById("qrcode-" + id);
-        if (qrElem) qrElem.onclick = () => showQrCode(url);
-
-        let emailElem = document.getElementById("email-" + id);
-        if (emailElem) emailElem.href = "mailto:?body=" + encodeURIComponent(url);
+    for (const [id, entry] of Object.entries(fileMap)) {
+        const cell = document.getElementById("cell-name-" + id);
+        const link = document.getElementById("url-href-" + id);
+        if (!cell || !link) continue;
+        cell.textContent = entry[0];
+        // Keep the filename and key in the URL fragment, which is not sent to the server.
+        const url = link.getAttribute("href").split("#")[0] + "#" + entry[1];
+        link.setAttribute("href", url);
+        const copy = document.getElementById("url-button-" + id);
+        if (copy) copy.dataset.clipboardText = url;
+        const row = document.getElementById("row-" + id);
+        if (row) row.querySelectorAll("[data-e2ee-share]").forEach(button => button.disabled = false);
+        const qr = document.getElementById("qrcode-" + id);
+        if (qr) qr.onclick = () => showQrCode(url);
+        const email = document.getElementById("email-" + id);
+        if (email) email.href = "mailto:?body=" + encodeURIComponent(url);
     }
 }
-
 
 async function uploadChunk(file, chunkIndex, encryptedTotalSize, plainTextSize, chunkSize, bytesWritten) {
     let isLastChunk = false;
@@ -229,7 +204,7 @@ async function uploadChunk(file, chunkIndex, encryptedTotalSize, plainTextSize, 
 
     let dataEnc = await GokapiE2EUploadChunk(file.upload.uuid, data.byteLength, isLastChunk, new Uint8Array(data));
     if (dataEnc instanceof Error) {
-        displayError(data);
+        dropzoneUploadError(file, dataEnc);
         return;
     }
     let err = await postChunk(file.upload.uuid, bytesWritten, encryptedTotalSize, dataEnc, file);
@@ -265,6 +240,8 @@ async function postChunk(uuid, bytesWritten, encSize, data, file) {
 
         let xhr = new XMLHttpRequest();
         xhr.open("POST", "./uploadChunk");
+        xhr.setRequestHeader("X-Gokapi-User", String(window.gokapiUserId));
+        xhr.setRequestHeader("X-Gokapi-E2EE", "true");
 
         let progressObj = xhr.upload != null ? xhr.upload : xhr;
         progressObj.onprogress = (event) => {

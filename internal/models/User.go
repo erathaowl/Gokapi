@@ -22,7 +22,7 @@ func (m UserEncryptionMode) Valid() bool {
 	return m == EncryptionInherit || m == EncryptionPlain || m == EncryptionE2EE
 }
 
-func (m UserEncryptionMode) String() string {
+func (m UserEncryptionMode) Label() string {
 	switch m {
 	case EncryptionInherit:
 		return "inherit"

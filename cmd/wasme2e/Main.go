@@ -166,6 +166,8 @@ func postChunk(data *[]byte, uuid string, fileSize, offset int64, jsFile js.Valu
 		return err
 	}
 	r.Header.Set("Content-Type", writer.FormDataContentType())
+	r.Header.Set("X-Gokapi-User", strconv.Itoa(js.Global().Get("gokapiUserId").Int()))
+	r.Header.Set("X-Gokapi-E2EE", "true")
 	client := &http.Client{}
 	resp, err := client.Do(r)
 

@@ -115,6 +115,7 @@ function downloadFilesZipWithPresign(ids, isFilerequest, filename) {
  * and could prematurely tear down the worker while other tabs are still open.
  */
 function doLogout(event) {
+    if (typeof e2eeReady !== "undefined") e2eeReady = false;
     if (typeof sseWorkerPort !== "undefined" && sseWorkerPort !== null) {
         // "shutdown" tells the worker to close the SSE connection and notify
         // all other tabs, not just this one, since the session is now invalid

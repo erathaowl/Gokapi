@@ -8,7 +8,8 @@
  */
 
 // Will be loaded from [root]/js/min
-const SSE_URL = "../../uploadStatus";
+const SSE_URL = new URL("../uploadStatus", self.location.href);
+SSE_URL.searchParams.set("user", new URL(self.location.href).searchParams.get("user") || "");
 const RECONNECT_DELAY_MS = 5000;
 const DEBUG_OUTPUT = false;
 

@@ -61,6 +61,17 @@
 {{ range .Users }}
                             <tr id="row-{{ .User.Id }}">
                                 <td>{{ .User.Name }}
+                                    <div class="mt-1 small">
+                                      <label for="enc-{{.User.Id}}">Encryption</label>
+                                      <select id="enc-{{.User.Id}}" class="form-select form-select-sm d-inline-block w-auto"
+                                          aria-label="Encryption for {{.User.Name}}" data-current="{{.User.EncryptionMode.Label}}"
+                                          onchange="changeEncryptionMode({{.User.Id}}, this)"
+                                          {{if not (or $.ActiveUser.IsSuperAdmin (and $.ActiveUser.IsAdmin (not .User.IsAdmin)))}}disabled{{end}}>
+                                        <option value="inherit" {{if eq .User.EncryptionMode.Label "inherit"}}selected{{end}}>Inherit</option>
+                                        <option value="plain" {{if eq .User.EncryptionMode.Label "plain"}}selected{{end}} {{if not $.EncryptionOverridesAvailable}}disabled{{end}}>Level 0 - Plain</option>
+                                        <option value="e2ee" {{if eq .User.EncryptionMode.Label "e2ee"}}selected{{end}} {{if not $.EncryptionOverridesAvailable}}disabled{{end}}>Level 3 - E2EE</option>
+                                      </select>
+                                    </div>
                                     {{ if $.IsInternalAuth }}
                                     <span class="badge {{if eq .TotpStatus "Enabled"}}bg-success{{else}}bg-secondary{{end}}" title="Two-factor authentication">TOTP: {{ .TotpStatus }}</span>
                                     {{ if .CanResetTotp }}<a class="btn btn-outline-light btn-sm" href="./account/security?reset={{ .User.Id }}">Reset TOTP</a>{{ end }}

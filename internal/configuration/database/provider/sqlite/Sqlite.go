@@ -51,8 +51,13 @@ func (p DatabaseProvider) Upgrade(currentDbVersion int) {
 	}
 	// Add the user column before older migrations that read or save users.
 	if currentDbVersion < 17 {
-		err := p.rawSqlite(`ALTER TABLE Users ADD COLUMN EncryptionMode INTEGER NOT NULL DEFAULT 0;`)
-		helper.Check(err)
+		rows, err := p.sqliteDb.Query("SELECT EncryptionMode FROM Users LIMIT 0")
+		if err == nil {
+			rows.Close()
+		} else {
+			err = p.rawSqlite(`ALTER TABLE Users ADD COLUMN EncryptionMode INTEGER NOT NULL DEFAULT 0;`)
+			helper.Check(err)
+		}
 	}
 	// < v2.2.0-dev
 	if currentDbVersion < 11 {

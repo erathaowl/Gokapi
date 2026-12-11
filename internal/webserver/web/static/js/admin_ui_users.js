@@ -173,8 +173,7 @@ function addNewUser() {
         apiUserCreate(editName.value.trim())
             .then(data => {
                 $('#newUserModal').modal('hide');
-                addRowUser(data.id, data.name, data.permissions);
-                console.log(data);
+                location.reload();
             })
             .catch(error => {
                 if (error.message == "duplicate") {
@@ -391,4 +390,26 @@ function sanitizeUserId(id) {
         throw new Error("Invalid ID: must contain only digits.");
     }
     return numericId;
+}
+
+async function changeEncryptionMode(userId, select) {
+    const previous = select.dataset.current;
+    const mode = select.value;
+    if (mode === previous) return;
+    let message = "Change encryption for new uploads? Existing files and keys are preserved.";
+    if (mode === "e2ee") message += " Plaintext API uploads and public file requests will be disabled.";
+    if (!confirm(message)) {
+        select.value = previous;
+        return;
+    }
+    select.disabled = true;
+    try {
+        await apiUserEncryption(userId, mode);
+        select.dataset.current = mode;
+    } catch (error) {
+        select.value = previous;
+        alert("Unable to change encryption: " + error.message);
+    } finally {
+        select.disabled = false;
+    }
 }
