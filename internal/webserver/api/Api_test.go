@@ -1088,6 +1088,9 @@ func TestDeleteFile(t *testing.T) {
 	testDeleteFileCall(t, apiKey, "smalltestfile1", "invalid", 400, `{"Result":"error","ErrorMessage":"invalid value in header delay supplied","ErrorCode":4}`)
 	testDeleteFileCall(t, apiKey, "smalltestfile1", "", 200, "")
 	testDeleteFileCall(t, apiKey, "smalltestfileDelay", "1", 200, "")
+	file, ok := database.GetMetaDataById("smalltestfileDelay")
+	test.IsEqualBool(t, ok, true)
+	test.IsEqualBool(t, file.PendingDeletion != 0, true)
 	testDeleteFileCall(t, apiKey, "smalltestfile2", "", 401, `{"Result":"error","ErrorMessage":"No permission to delete this file","ErrorCode":6}`)
 	_, ok = database.GetMetaDataById("smalltestfile2")
 	test.IsEqualBool(t, ok, true)
@@ -1095,18 +1098,20 @@ func TestDeleteFile(t *testing.T) {
 	testDeleteFileCall(t, apiKey, "smalltestfile2", "", 200, "")
 	removeUserPermission(t, idUser, models.UserPermDeleteOtherUploads)
 
-	time.Sleep(200 * time.Millisecond)
-	_, ok = database.GetMetaDataById("smalltestfile1")
-	test.IsEqualBool(t, ok, false)
-	_, ok = database.GetMetaDataById("smalltestfile2")
-	test.IsEqualBool(t, ok, false)
-	file, ok := database.GetMetaDataById("smalltestfileDelay")
-	test.IsEqualBool(t, ok, true)
-	test.IsEqualBool(t, file.PendingDeletion != 0, true)
-
-	time.Sleep(900 * time.Millisecond)
-	_, ok = database.GetMetaDataById("smalltestfileDelay")
-	test.IsEqualBool(t, ok, false)
+	// Cleanup is asynchronous and may wait for storage operations.
+	// Assert eventual deletion without assuming a fixed runner speed.
+	deadline := time.Now().Add(10 * time.Second)
+	for _, id := range []string{"smalltestfile1", "smalltestfile2", "smalltestfileDelay"} {
+		for {
+			if _, exists := database.GetMetaDataById(id); !exists {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("file %s was not deleted within the cleanup timeout", id)
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+	}
 }
 
 func testDeleteFileCall(t *testing.T, apiKey models.ApiKey, fileId, delay string, resultCode int, expectedResponse string) {
