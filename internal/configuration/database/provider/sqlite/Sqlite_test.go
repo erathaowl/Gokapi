@@ -606,6 +606,7 @@ func TestUsers(t *testing.T) {
 		LastOnline:    1337,
 		Password:      "123456",
 		ResetPassword: true,
+		EncryptionMode: models.EncryptionE2EE,
 	}
 	dbInstance.SaveUser(user, false)
 	retrievedUser, ok := dbInstance.GetUser(2)
@@ -695,4 +696,29 @@ func TestRawSql(t *testing.T) {
 	dbInstance.sqliteDb = nil
 	defer test.ExpectPanic(t)
 	_ = dbInstance.rawSqlite("Select * from Sessions")
+}
+
+func TestEncryptionModeMigration(t *testing.T) {
+	p, err := New(models.DbConnection{HostUrl: t.TempDir() + "/migration.sqlite"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	p.SaveUser(models.User{Id: 1, Name: "legacy"}, false)
+	if err := p.rawSqlite("ALTER TABLE Users DROP COLUMN EncryptionMode;"); err != nil {
+		t.Fatal(err)
+	}
+	p.SetDbVersion(16)
+	p.Upgrade(p.GetDbVersion())
+	p.SetDbVersion(p.GetSchemaVersion())
+	user, ok := p.GetUser(1)
+	if !ok || user.EncryptionMode != models.EncryptionInherit {
+		t.Fatalf("legacy user not preserved: %+v", user)
+	}
+	user.EncryptionMode = models.EncryptionPlain
+	p.SaveUser(user, false)
+	user, ok = p.GetUser(1)
+	if !ok || user.EncryptionMode != models.EncryptionPlain {
+		t.Fatal("explicit plaintext policy not persisted")
+	}
 }

@@ -568,6 +568,7 @@ func TestUsers(t *testing.T) {
 		LastOnline:    1337,
 		Password:      "123456",
 		ResetPassword: true,
+		EncryptionMode: models.EncryptionE2EE,
 	}
 	instance.SaveUser(user, false)
 	retrievedUser, ok := instance.GetUser(2)
@@ -635,4 +636,11 @@ func TestUsers(t *testing.T) {
 	_, err = dbToUser([]any{"invalid"})
 	test.IsNotNil(t, err)
 	defer instance.Close()
+}
+
+func TestLegacyEncryptionMode(t *testing.T) {
+	user, err := dbToUser([]any{[]byte("id"), []byte("42"), []byte("Name"), []byte("legacy")})
+	if err != nil || user.Id != 42 || user.EncryptionMode != models.EncryptionInherit {
+		t.Fatalf("legacy hash not read correctly: %+v, %v", user, err)
+	}
 }

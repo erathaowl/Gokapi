@@ -9,6 +9,32 @@ import (
 // UserPermission contains zero or more permissions as uint16
 type UserPermission uint16
 
+// UserEncryptionMode controls the policy for new uploads.
+type UserEncryptionMode uint8
+
+const (
+	EncryptionInherit UserEncryptionMode = iota
+	EncryptionPlain
+	EncryptionE2EE
+)
+
+func (m UserEncryptionMode) Valid() bool {
+	return m == EncryptionInherit || m == EncryptionPlain || m == EncryptionE2EE
+}
+
+func (m UserEncryptionMode) String() string {
+	switch m {
+	case EncryptionInherit:
+		return "inherit"
+	case EncryptionPlain:
+		return "plain"
+	case EncryptionE2EE:
+		return "e2ee"
+	default:
+		return "invalid"
+	}
+}
+
 // User contains information about the Gokapi user
 type User struct {
 	Id            int            `json:"id" redis:"id"`
@@ -18,6 +44,7 @@ type User struct {
 	LastOnline    int64          `json:"lastOnline" redis:"LastOnline"`
 	Password      string         `json:"-" redis:"Password"`
 	ResetPassword bool           `json:"resetPassword" redis:"ResetPassword"`
+	EncryptionMode UserEncryptionMode `json:"encryptionMode,omitempty" redis:"EncryptionMode"`
 }
 
 // GetReadableUserLevel returns the userlevel as a group name
