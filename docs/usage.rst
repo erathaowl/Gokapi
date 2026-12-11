@@ -373,3 +373,44 @@ You can clear logs based on their age using the following presets:
 
 .. warning::
    Log deletion is a permanent action. Once logs are cleared, the data cannot be recovered via the web interface. It is recommended to keep at least 7 days of logs for security auditing purposes.
+
+Per-user encryption policies
+----------------------------
+
+On a server configured for Level 0 (plaintext) or Level 3 (end-to-end
+encryption), open the Users page as an administrator and choose an encryption
+policy for each account:
+
+* **Inherit** follows the server default and preserves legacy upload behaviour.
+* **Level 0 - Plain** stores new uploads in plaintext.
+* **Level 3 - E2EE** requires browser-side encryption for new uploads. Plaintext
+  API/CLI uploads and public file requests are rejected for that account.
+  Existing public requests are retained and can accept uploads again if the
+  account returns to a policy that permits plaintext.
+
+The Super Admin can change any account's policy, including their own. An
+administrator with Manage Users permission can change regular accounts only.
+
+Changes apply to new uploads immediately. Existing files retain their original
+encryption, download links and recovery keys. A Level 0 user with historical
+E2EE files can unlock those files independently of plaintext uploads.
+
+Each E2EE account has its own recovery key. Back up this key outside the browser.
+Browser storage is scoped by account; existing legacy keys are moved only after
+successful decryption of that account's metadata. A missing or incorrect key
+never triggers automatic regeneration when encrypted data exists.
+
+Encrypted file previews, ownership transfer, content replacement, duplication,
+and ZIP downloads are unavailable for E2EE files. Keep the complete download URL
+including its fragment when sharing an E2EE file.
+
+The server checks upload policy and separates temporary chunks by account,
+request and declared encryption mode. It cannot verify the cryptographic
+contents of arbitrary client-encrypted bytes without the decryption key.
+Use HTTPS and trust the JavaScript served by your instance. The existing E2EE
+implementation has not been independently audited.
+
+For API clients, `/info/config` reports the effective browser encryption flag,
+the configured `EncryptionMode` and `PlaintextUploadsAllowed`. Authorized
+administrators can update a policy through `/user/encryption` with headers
+`userid` and `encryptionMode` (`inherit`, `plain` or `e2ee`).

@@ -437,3 +437,22 @@ The ``DOCKER_NONROOT`` environment variable is deprecated. To migrate to ``docke
      -p 127.0.0.1:53842:53842 -e TZ=UTC f0rc3/gokapi:latest
 
 Replace ``gokapi`` with your actual container name if different. Replace ``$(id -u):$(id -g)`` with explicit IDs if you want a specific user. Ensure the bind-mount directories are owned by that user.
+
+Mixed encryption policies (fork)
+--------------------------------
+
+The global Level 0 or Level 3 configuration permits individual plaintext or E2EE
+overrides in the Users menu. Keep the existing global configuration when
+upgrading: existing users initially inherit it. Back up the database,
+configuration and storage volumes before upgrading.
+
+Switching between global Level 0 and Level 3 preserves existing file content and
+E2EE keys. Explicit user policies remain in force. Before selecting global
+server-side encryption (Level 1 or Level 2), set all account policies to
+Inherit. Changing server-side encryption may expire server-encrypted files.
+A deliberate global E2EE reset affects inherited accounts only and expires their
+encrypted files; explicit user policies and keys are preserved.
+
+The SQLite database schema is upgraded to version 17 and Redis to version 9.
+Downgrading requires restoring the matching pre-upgrade backup. No manual
+database edits or data re-encryption are required for an upgrade.

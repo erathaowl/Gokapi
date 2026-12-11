@@ -94,7 +94,7 @@ function loadWasm(func) {
                 wasm = obj.instance;
                 go.run(wasm);
                 func();
-            })
+            }).catch(displayError)
         } else {
             fetch(WASM_URL).then(resp =>
                 resp.arrayBuffer()
@@ -103,8 +103,8 @@ function loadWasm(func) {
                     wasm = obj.instance;
                     go.run(wasm);
                     func();
-                })
-            )
+                }).catch(displayError)
+            ).catch(displayError)
         }
     } catch (err) {
         displayError(err);

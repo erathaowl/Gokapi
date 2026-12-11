@@ -544,6 +544,13 @@ func apiChunkComplete(w http.ResponseWriter, r requestParser, user models.User, 
 		return
 	}
 	if request.IsE2E {
+		if user.EncryptionMode == models.EncryptionE2EE {
+			info := database.GetEnd2EndInfo(user.Id)
+			if !info.HasBeenSetUp() {
+				sendError(w, http.StatusForbidden, errorcodes.NoPermission, "Initialize E2EE before uploading")
+				return
+			}
+		}
 		if request.RealSize < 0 {
 			sendError(w, http.StatusBadRequest, errorcodes.InvalidUserInput, "Invalid plaintext size")
 			return
@@ -1635,7 +1642,6 @@ func apiUserEncryption(w http.ResponseWriter, r requestParser, actor models.User
 	previous := target.EncryptionMode
 	target.EncryptionMode = request.Mode
 	database.SaveUser(target, false)
-	logging.LogUserEdit(target, currentActor)
-	log.Printf("Encryption policy for user %d changed by user %d: %s -> %s", target.Id, actor.Id, previous.Label(), target.EncryptionMode.Label())
+	logging.LogEncryptionPolicyChange(target, currentActor, previous)
 	_, _ = io.WriteString(w, target.ToJson())
 }

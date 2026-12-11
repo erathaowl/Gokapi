@@ -270,6 +270,11 @@ func LogUserEdit(modifiedUser, userEditor models.User) {
 		modifiedUser.Name, modifiedUser.Id, userEditor.Name, userEditor.Id), false)
 }
 
+// LogEncryptionPolicyChange records policy changes without key material.
+func LogEncryptionPolicyChange(target, actor models.User, previous models.UserEncryptionMode) {
+	createLogEntry(categoryAuth, fmt.Sprintf("Encryption policy for %s (#%d) changed by %s (#%d): %s -> %s", target.Name, target.Id, actor.Name, actor.Id, previous.Label(), target.EncryptionMode.Label()), true)
+}
+
 // LogTotpChange records credential changes without secrets or recovery codes.
 func LogTotpChange(action string, target, actor models.User) {
 	createLogEntry(categoryAuth, fmt.Sprintf("TOTP %s for %s (#%d) by %s (#%d)", action, target.Name, target.Id, actor.Name, actor.Id), true)

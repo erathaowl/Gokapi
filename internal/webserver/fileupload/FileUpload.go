@@ -39,6 +39,8 @@ func ProcessCompleteFile(w http.ResponseWriter, r *http.Request, userId, maxMemo
 	}
 
 	config.FileRequestId = ""
+	config.IsEndToEndEncrypted = false
+	config.RealSize = header.Size
 	result, err := storage.NewFile(file, header, userId, config)
 	defer file.Close()
 	if err != nil {

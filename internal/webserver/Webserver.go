@@ -1193,6 +1193,13 @@ func uploadChunk(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Upload conflicts with the account encryption policy", http.StatusForbidden)
 		return
 	}
+	if encrypted && user.EncryptionMode == models.EncryptionE2EE {
+		info := database.GetEnd2EndInfo(user.Id)
+		if !info.HasBeenSetUp() {
+			http.Error(w, "Initialize E2EE before uploading", http.StatusForbidden)
+			return
+		}
+	}
 	maxUpload := int64(configuration.Get().MaxFileSizeMB) * 1024 * 1024
 	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
 	if r.ContentLength > maxUpload {

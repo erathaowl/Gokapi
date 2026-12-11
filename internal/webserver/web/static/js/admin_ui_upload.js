@@ -237,9 +237,13 @@ function requestFileInfo(fileId, uid) {
             if (file == null) {
                 return;
             }
-            if (file.isEndToEndEncrypted === true) {
+	        if (file.isEndToEndEncrypted === true) {
+                let locked = false;
                 apiE2eMutexLockUnlock(false)
-                    .then(() => apiE2eGet())
+                    .then(() => {
+                        locked = true;
+                        return apiE2eGet();
+                    })
                     .then(freshData => {
                         let parseResult = GokapiE2EInfoParse(freshData);
                         if (parseResult instanceof Error) throw parseResult;
@@ -263,7 +267,7 @@ function requestFileInfo(fileId, uid) {
                         console.error('Error:', err);
                     })
                     .finally(() => {
-                        apiE2eMutexLockUnlock(true).catch(error => {
+                        if (locked) apiE2eMutexLockUnlock(true).catch(error => {
                             console.error("Failed to release E2E mutex after write: " + error);
                         });
                     });
