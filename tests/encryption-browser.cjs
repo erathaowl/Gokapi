@@ -29,6 +29,9 @@ async function main() {
             await p.waitForURL("**/login");
         }
         async function upload(p, filename, content, encrypted, paste = false) {
+            // The test downloads each encrypted file several times.
+            // Set the allowance explicitly rather than depending on server defaults.
+            await p.locator("#enableDownloadLimit").uncheck();
             await p.evaluate(({filename, content, paste}) => {
                 const file = new File([content], filename, {type: "text/plain"});
                 if (paste) {
@@ -50,16 +53,19 @@ async function main() {
         async function rawFile(link) {
             const id = new URL(link).searchParams.get("id");
             assert.ok(id);
-            const response = await context.request.get(origin + "/downloadFile?id=" + id);
-            assert.equal(response.status(), 200);
+            const response = await context.request.get(origin + "/downloadFile?id=" + id, {maxRedirects: 0});
+            assert.equal(response.status(), 200, "Raw download must not redirect to an error page");
             return response.body();
         }
         async function decrypt(link) {
-            await page.goto(link);
+            const response = await page.goto(link);
+            assert.equal(response.status(), 200);
+            assert.equal(new URL(page.url()).pathname, "/d", "Download page must remain accessible");
             await page.waitForFunction(() => typeof GokapiDecrypt === "function");
             return page.evaluate(async () => {
                 const id = new URL(location.href).searchParams.get("id");
                 const key = sessionStorage.getItem("key-" + id);
+                if (!key) throw new Error("Missing decryption key from URL fragment");
                 const response = await GokapiDecrypt(key, "./downloadFile?id=" + id);
                 return response.text();
             });
@@ -86,7 +92,9 @@ async function main() {
         }));
         assert.ok(firstKey.key);
         const secureLink = await upload(page, "encrypted-test.txt", payload, true, true);
-        assert.notEqual((await rawFile(secureLink)).toString(), payload);
+        const ciphertext = await rawFile(secureLink);
+        assert.ok(ciphertext.length > Buffer.byteLength(payload), "Ciphertext must include authenticated encryption overhead");
+        assert.notEqual(ciphertext.toString(), payload);
         assert.equal(await decrypt(secureLink), payload);
         await logout(page);
 

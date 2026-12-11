@@ -54,6 +54,8 @@ func TestPerUserEncryptionBrowser(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.Handle("/", filesystemHandler(static))
 	mux.HandleFunc("/login", showLogin)
+	mux.HandleFunc("/login/passkey/begin", beginPasskeyLogin)
+	mux.HandleFunc("/login/passkey/finish", finishPasskeyLogin)
 	mux.HandleFunc("/logout", doLogout)
 	mux.HandleFunc("/logout_auto", doLogoutAuto)
 	mux.HandleFunc("/admin", requireLogin(showAdminMenu, true, false))
