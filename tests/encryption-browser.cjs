@@ -32,20 +32,38 @@ async function main() {
             // The test downloads each encrypted file several times.
             // Set the allowance explicitly rather than depending on server defaults.
             await p.locator("#enableDownloadLimit").uncheck();
-            await p.evaluate(({filename, content, paste}) => {
+            const queued = await p.evaluate(({filename, content, paste}) => {
                 const file = new File([content], filename, {type: "text/plain"});
                 if (paste) {
+                    // A focused input intentionally suppresses global clipboard uploads.
+                    document.activeElement?.blur();
                     const data = new DataTransfer();
                     data.items.add(file);
-                    document.body.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true}));
+                    const event = new ClipboardEvent("paste", {clipboardData: data, bubbles: true, cancelable: true});
+                    document.body.dispatchEvent(event);
+                    if (!event.defaultPrevented) throw new Error("Clipboard upload was not handled");
                 } else {
                     dropzoneObject.addFile(file);
                 }
+                return dropzoneObject.files.some(item => item === file);
             }, {filename, content, paste});
-            await p.waitForFunction(({filename, encrypted}) => [...document.querySelectorAll("#downloadtable tr")].some(row =>
-                row.querySelector("td")?.textContent === filename &&
-                row.querySelector("a[id^='url-href-']")?.getAttribute("href")?.includes("#") === encrypted
-            ), {filename, encrypted}, {timeout: 60000});
+            assert.equal(queued, true, "File must be queued for upload");
+            console.log("Queued", filename, encrypted ? "E2EE" : "plaintext");
+            try {
+                await p.waitForFunction(({filename, encrypted}) => [...document.querySelectorAll("#downloadtable tr")].some(row =>
+                    row.querySelector("td")?.textContent === filename &&
+                    row.querySelector("a[id^='url-href-']")?.getAttribute("href")?.includes("#") === encrypted
+                ), {filename, encrypted}, {timeout: 60000});
+            } catch (error) {
+                const state = await p.evaluate(() => ({
+                    queue: dropzoneObject.files.map(file => ({name: file.name, status: file.status})),
+                    error: document.getElementById("errormessage")?.textContent,
+                    clipboard: document.getElementById("pasteClipboardStatus")?.textContent
+                }));
+                console.error("Upload state:", JSON.stringify(state));
+                throw error;
+            }
+            console.log("Uploaded", filename);
             return p.evaluate(filename => [...document.querySelectorAll("#downloadtable tr")]
                 .find(row => row.querySelector("td")?.textContent === filename)
                 .querySelector("a[id^='url-href-']").href, filename);
@@ -96,6 +114,7 @@ async function main() {
         assert.ok(ciphertext.length > Buffer.byteLength(payload), "Ciphertext must include authenticated encryption overhead");
         assert.notEqual(ciphertext.toString(), payload);
         assert.equal(await decrypt(secureLink), payload);
+        console.log("WASM decryption matches the original payload");
         await logout(page);
 
         // A second encrypted account on the same origin must get a different key.
