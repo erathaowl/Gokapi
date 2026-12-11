@@ -10,6 +10,8 @@ async function main() {
         const page = await context.newPage();
         const admin = await adminContext.newPage();
         page.on("pageerror", error => console.error("Page error:", error.message));
+        page.on("console", message => { if (message.type() === "error") console.error("Browser:", message.text()); });
+        page.on("response", response => { if (response.status() >= 400) console.error("HTTP", response.status(), new URL(response.url()).pathname); });
         admin.on("pageerror", error => console.error("Admin error:", error.message));
         async function login(p, name, setup = false) {
             await p.goto(origin + "/login");
@@ -32,7 +34,7 @@ async function main() {
                 if (paste) {
                     const data = new DataTransfer();
                     data.items.add(file);
-                    document.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true}));
+                    document.body.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true}));
                 } else {
                     dropzoneObject.addFile(file);
                 }

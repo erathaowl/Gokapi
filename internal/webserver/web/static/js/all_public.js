@@ -230,7 +230,7 @@ async function readClipboardFiles(clipboard) {
 
 function isRegularPasteTarget(target) {
     return !!target && (target.isContentEditable ||
-        !!target.closest("input, textarea, select, [data-allow-regular-paste], [placeholder], .modal.show"));
+        (typeof target.closest === "function" && !!target.closest("input, textarea, select, [data-allow-regular-paste], [placeholder], .modal.show")));
 }
 
 function initClipboardUpload(addFiles, canUpload = () => true) {
