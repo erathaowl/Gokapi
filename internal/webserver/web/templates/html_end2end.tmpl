@@ -74,8 +74,10 @@ function newKey() {
                 throw err;
             }
         })
-        .then(() => {
+        .then(async () => {
             localStorage.setItem(e2eeStorageKey(), key);
+            await apiE2eMutexLockUnlock(true);
+            locked = false;
             document.getElementById("downpw").onclick = function() {
                 downloadKey(key);
             }

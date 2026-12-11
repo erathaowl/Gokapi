@@ -87,6 +87,7 @@ test("async clipboard tries another representation if a binary read fails", asyn
 
 test("regular input and editable fields are excluded from global paste", () => {
     assert.equal(isRegularPasteTarget(null), false);
+    assert.equal(isRegularPasteTarget({}), false);
     assert.equal(isRegularPasteTarget({ isContentEditable: true }), true);
     assert.equal(isRegularPasteTarget({ closest: () => ({}) }), true);
     assert.equal(isRegularPasteTarget({ closest: () => null }), false);

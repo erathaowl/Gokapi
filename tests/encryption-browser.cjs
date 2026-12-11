@@ -73,7 +73,8 @@ async function main() {
             await admin.getByLabel("Encryption for policy-browser-e2ee", {exact: true}).selectOption(mode);
             assert.equal((await response).status(), 200);
         }
-        const payload = "Mixed encryption test " + "x".repeat(2 * 1024 * 1024 + 17);
+        const prefix = "Mixed encryption test ";
+        const payload = prefix + "x".repeat(2 * 1024 * 1024 - prefix.length);
         await login(page, "policy-browser-plain");
         const plainLink = await upload(page, "plain-test.txt", payload, false, true);
         assert.equal((await rawFile(plainLink)).toString(), payload);

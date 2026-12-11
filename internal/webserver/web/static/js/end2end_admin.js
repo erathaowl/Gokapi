@@ -145,9 +145,7 @@ function setE2eUpload() {
                 return;
             }
 
-            files[0].upload.totalChunkCount = Math.ceil(
-                encryptedSize / this.options.chunkSize
-            );
+            files[0].upload.totalChunkCount = Math.max(1, Math.ceil(plainTextSize / this.options.chunkSize));
 
             files[0].sizeEncrypted = encryptedSize;
             let file = files[0];
