@@ -5,6 +5,8 @@
 		<div id="container" class="card" style="width: 80%">
 		  <div class="card-body">
 		    <h3 class="card-title">Upload</h3>
+            {{if .EndToEndEncryption}}<p class="small text-success"><i class="bi bi-lock-fill"></i> New browser uploads use end-to-end encryption.</p>{{end}}
+            {{if .LoadE2EE}}<p id="e2ee-unlock" class="small" hidden><a href="./e2eSetup">Unlock existing end-to-end encrypted files</a></p>{{end}}
 		    <br>
 		    <p class="card-text">
 		    
@@ -127,7 +129,7 @@
 						 <script>insertFormattedDate({{ .ExpireAt }}, "cell-expireatstring-{{ .Id }}");</script>
 				{{ end }}
 						<td id="cell-downloads-{{ .Id }}">{{ .DownloadCount }}</td>
-						<td><a id="url-href-{{ .Id }}" target="_blank" href="{{ .UrlDownload }}">{{ .Id }}</a>{{ if .IsPasswordProtected }}  <i title="Password protected" class="bi bi-key"></i>{{ end }}</td>
+						<td><a id="url-href-{{ .Id }}" target="_blank" href="{{ .UrlDownload }}">{{ .Id }}</a>{{ if .IsPasswordProtected }}  <i title="Password protected" class="bi bi-key"></i>{{ end }} {{if .IsEndToEndEncrypted}}<i title="End-to-end encrypted" class="bi bi-lock-fill text-success"></i>{{else if not .IsEncrypted}}<i title="Plaintext" class="bi bi-unlock"></i>{{end}}</td>
 						<td>
 						<div class="btn-toolbar justify-content-end" role="toolbar" >
 						  <div class="btn-group me-2" role="group">
@@ -171,6 +173,7 @@
 	<script src="./js/min/admin.min.{{ template "version_number"}}.js"></script>
 	<script>
 	
+	isE2EEnabled = {{.EndToEndEncryption}};
 	initDropzone();
 
 	Dropzone.options.uploaddropzone["maxFilesize"] = {{ .MaxFileSize }};
@@ -214,7 +217,7 @@
 	</script>
         <script src="./js/min/uuid.min.js"></script>
 
-{{ if .EndToEndEncryption }}
+{{ if .LoadE2EE }}
         <script src="./js/min/wasm_exec.min.js"></script>
 	<script src="./js/min/end2end_admin.min.{{ template "version_number"}}.js"></script>
 	<script>
@@ -223,7 +226,6 @@
 	{{ else }}
 		const IncludeFilename = false;
 	{{ end }}
-		isE2EEnabled = true;
 	
 		Blob.prototype.arrayBuffer ??= function() {
 		    return new Response(this).arrayBuffer()
@@ -290,8 +292,8 @@
 
 {{ define "admin_button_copyurl" }}
 		    <button id="url-button-{{ .CurrentFile.Id }}" type="button" onclick="showToast(1000)"
-		    	data-clipboard-text="{{ .CurrentFile.UrlDownload }}" class="copyurl btn btn-outline-light btn-sm" title="Copy URL"><i class="bi bi-copy"></i> URL</button>
-		    <button type="button" class="btn btn-outline-light btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+		    	{{if .CurrentFile.IsEndToEndEncrypted}}data-e2ee-share disabled{{end}} data-clipboard-text="{{ .CurrentFile.UrlDownload }}" class="copyurl btn btn-outline-light btn-sm" title="Copy URL"><i class="bi bi-copy"></i> URL</button>
+		    <button type="button" {{if .CurrentFile.IsEndToEndEncrypted}}data-e2ee-share disabled{{end}} class="btn btn-outline-light btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
 		    </button>
 			<ul class="dropdown-menu dropdown-menu-end" data-bs-theme="dark" >
 	{{ if ne .CurrentFile.UrlHotlink "" }}
@@ -304,14 +306,14 @@
 {{ end }}
 
 {{ define "admin_button_share" }}
-		    <button type="button" class="btn btn-outline-light btn-sm" title="Share" onclick="shareUrl(event, '{{ .CurrentFile.Id }}',
+		    <button type="button" {{if .CurrentFile.IsEndToEndEncrypted}}data-e2ee-share disabled{{end}} class="btn btn-outline-light btn-sm" title="Share" onclick="shareUrl(event, '{{ .CurrentFile.Id }}',
 		       '{{ .CurrentFile.UrlDownload }}')">
 		       <!-- For some reason bi-share does not always show up, using the svg fixes it -->
 		       	<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi" viewBox="0 0 16 16">
  				 <path d="M13.5 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11 2.5a2.5 2.5 0 1 1 .603 1.628l-6.718 3.12a2.5 2.5 0 0 1 0 1.504l6.718 3.12a2.5 2.5 0 1 1-.488.876l-6.718-3.12a2.5 2.5 0 1 1 0-3.256l6.718-3.12A2.5 2.5 0 0 1 11 2.5m-8.5 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m11 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"/>
 			</svg>
 </button>
-		    <button type="button" id="shareDropdown-{{ .CurrentFile.Id }}" class="btn btn-outline-light btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+		    <button type="button" {{if .CurrentFile.IsEndToEndEncrypted}}data-e2ee-share disabled{{end}} id="shareDropdown-{{ .CurrentFile.Id }}" class="btn btn-outline-light btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
 		    </button>
 			<ul class="dropdown-menu dropdown-menu-end" data-bs-theme="dark" >
 			    <li style="cursor: pointer;"><a class="dropdown-item" id="qrcode-{{ .CurrentFile.Id }}" title="Open QR Code" onclick="showQrCode('{{ .CurrentFile.UrlDownload }}');"><i class="bi bi-qr-code"></i> QR Code</a></li>

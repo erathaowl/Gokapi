@@ -5,6 +5,7 @@
 
 var dropzoneObject;
 var isE2EEnabled = false;
+var e2eeReady = false;
 
 var isUploading = false;
 
@@ -32,6 +33,8 @@ function initDropzone() {
             });
             this.on("sending", function(file, xhr, formData) {
                 isUploading = true;
+                xhr.setRequestHeader("X-Gokapi-User", String(window.gokapiUserId));
+                xhr.setRequestHeader("X-Gokapi-E2EE", "false");
             });
 
             // Error handling for chunk upload, especially returning 413 error code (invalid nginx configuration)
@@ -61,6 +64,7 @@ function initDropzone() {
             if (isE2EEnabled) {
                 dropzoneObject.disable();
                 setE2eUpload();
+                if (e2eeReady) enableEncryptedUploader();
             } else {
                 document.getElementById("pasteClipboardButton").disabled = false;
             }
@@ -228,14 +232,18 @@ function requestFileInfo(fileId, uid) {
     apiFilesListById(fileId)
         .then(data => {
             addRow(data);
-            notifyWorker({ type: "fileAdded", item: data });
+            if (!data.IsEndToEndEncrypted) notifyWorker({ type: "fileAdded", item: data });
             let file = dropzoneGetFile(uid);
             if (file == null) {
                 return;
             }
-            if (file.isEndToEndEncrypted === true) {
+	        if (file.isEndToEndEncrypted === true) {
+                let locked = false;
                 apiE2eMutexLockUnlock(false)
-                    .then(() => apiE2eGet())
+                    .then(() => {
+                        locked = true;
+                        return apiE2eGet();
+                    })
                     .then(freshData => {
                         let parseResult = GokapiE2EInfoParse(freshData);
                         if (parseResult instanceof Error) throw parseResult;
@@ -250,6 +258,7 @@ function requestFileInfo(fileId, uid) {
                     })
                     .then(() => {
                         GokapiE2EDecryptMenu();
+                        notifyWorker({ type: "fileAdded", item: data });
                         removeFileStatus(uid);
                     })
                     .catch(err => {
@@ -258,7 +267,7 @@ function requestFileInfo(fileId, uid) {
                         console.error('Error:', err);
                     })
                     .finally(() => {
-                        apiE2eMutexLockUnlock(true).catch(error => {
+                        if (locked) apiE2eMutexLockUnlock(true).catch(error => {
                             console.error("Failed to release E2E mutex after write: " + error);
                         });
                     });
@@ -571,7 +580,7 @@ function notifyWorker(msg) {
 function registerChangeHandler() {
     if (typeof SharedWorker !== "undefined") {
         try {
-            const worker = new SharedWorker("./js/sse-worker.js");
+            const worker = new SharedWorker("./js/sse-worker.js?user=" + encodeURIComponent(window.gokapiUserId));
 
             worker.port.onmessage = (event) => {
                 if (event.data.type === "message") {
@@ -588,6 +597,7 @@ function registerChangeHandler() {
                     // row if it isn't already present (guard against duplicate IDs).
                     if (document.getElementById("row-" + sanitizeId(event.data.item.Id)) == null) {
                         addRow(event.data.item);
+                        if (event.data.item.IsEndToEndEncrypted && e2eeReady) getE2EInfo();
                     }
                 } else if (event.data.type === "fileDeleted") {
                     // Another tab deleted a file — remove the row silently (no toast,
@@ -631,7 +641,7 @@ function registerChangeHandler() {
  * which may hit browser connection limits if many tabs are open.
  */
 function _registerDirectSSE() {
-    const source = new EventSource("./uploadStatus");
+    const source = new EventSource("./uploadStatus?user=" + encodeURIComponent(window.gokapiUserId));
     source.onmessage = (event) => {
         parseSseData(event.data);
     };
@@ -748,6 +758,13 @@ function addRow(item) {
     link.textContent = item.Id;
 
     cellUrl.appendChild(link);
+    if (item.IsEndToEndEncrypted || !item.IsEncrypted) {
+        const icon = document.createElement("i");
+        icon.className = item.IsEndToEndEncrypted ? "bi bi-lock-fill text-success" : "bi bi-unlock";
+        icon.title = item.IsEndToEndEncrypted ? "End-to-end encrypted" : "Plaintext";
+        cellUrl.appendChild(document.createTextNode(" "));
+        cellUrl.appendChild(icon);
+    }
 
     if (item.IsPasswordProtected === true) {
         const icon = document.createElement('i');
@@ -947,6 +964,12 @@ function createButtonGroup(item) {
     });
     group2.appendChild(btnDelete);
 
+    if (item.IsEndToEndEncrypted) {
+        for (const button of group1.querySelectorAll("button")) {
+            button.disabled = true;
+            button.dataset.e2eeShare = "";
+        }
+    }
     groupContainer.appendChild(group1);
     groupContainer.appendChild(group2);
 
@@ -1031,7 +1054,7 @@ function handleUndo(button) {
         .then(data => {
             addRow(data.FileInfo);
             notifyWorker({ type: "fileAdded", item: data.FileInfo });
-            if (isE2EEnabled) {
+            if (e2eeReady) {
                 GokapiE2EDecryptMenu();
             }
         })

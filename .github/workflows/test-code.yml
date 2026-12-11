@@ -19,11 +19,11 @@ jobs:
           cache-dependency-path: go.sum
       - run: go mod verify
       - run: go generate ./...
-      - name: Test native passkey flow in Chromium
+      - name: Test passkeys and per-user encryption in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/gokapi-passkey-browser" --no-save --ignore-scripts playwright@1.56.1
           "$RUNNER_TEMP/gokapi-passkey-browser/node_modules/.bin/playwright" install chromium --with-deps
-          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^TestPasskeyBrowser$'
+          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^(TestPasskeyBrowser|TestPerUserEncryptionBrowser)$'
       - run: go test ./... -parallel 8 -count=1 --tags=test,awsmock
       - run: go test ./... -parallel 8 -count=1 --tags=test,noaws
       - run: go test ./... --tags=test,noaws,integration -count=1

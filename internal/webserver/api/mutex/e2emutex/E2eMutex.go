@@ -31,7 +31,10 @@ func Unlock(userId int) {
 
 // IsLocked returns true if the mutex for the given user is locked
 func IsLocked(userId int) bool {
-	return getMutex(userId).isLocked
+	m := getMutex(userId)
+	m.stateMutex.Lock()
+	defer m.stateMutex.Unlock()
+	return m.isLocked
 }
 
 func getMutex(userId int) *timedMutex {

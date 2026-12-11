@@ -22,7 +22,8 @@ async function getToken(permission, forceRenewal) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'permission': permission
+            'permission': permission,
+            'X-Gokapi-User': String(window.gokapiUserId ?? "")
 
         },
     };
@@ -223,6 +224,7 @@ async function apiChunkComplete(uuid, filename, filesize, realsize, contenttype,
             'expiryDays': expiryDays,
             'password': password,
             'isE2E': isE2E,
+            'X-Gokapi-User': String(window.gokapiUserId ?? ""),
             'nonblocking': nonblocking
         },
     };
@@ -860,7 +862,8 @@ async function apiE2eGet() {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'apikey': token
+            'apikey': token,
+            'X-Gokapi-User': String(window.gokapiUserId ?? "")
         },
     };
 
@@ -897,7 +900,8 @@ async function apiE2eMutexLockUnlock(doUnlock) {
         method: 'GET',
         headers: {
             'Content-Type': 'application/json',
-            'apikey': token
+            'apikey': token,
+            'X-Gokapi-User': String(window.gokapiUserId ?? "")
         },
     };
 
@@ -915,7 +919,7 @@ async function apiE2eMutexLockUnlock(doUnlock) {
 
 
 
-async function apiE2eStore(content) {
+async function apiE2eStore(content, initialize = false) {
     const apiUrl = './api/e2e/set';
     const reqPerm = 'PERM_UPLOAD';
 
@@ -932,7 +936,9 @@ async function apiE2eStore(content) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'apikey': token
+            'apikey': token,
+            'X-Gokapi-User': String(window.gokapiUserId ?? ""),
+            'X-Gokapi-E2EE-Init': String(initialize)
         },
         body: JSON.stringify({
             'content': content
@@ -1026,4 +1032,22 @@ async function apiURequestSave(id, name, maxfiles, maxsize, expiry, notes) {
         console.error("Error in apiURequestDelete:", error);
         throw error;
     }
+}
+
+async function apiUserEncryption(userId, mode) {
+    const token = await getToken("PERM_MANAGE_USERS", false);
+    const response = await fetch("./api/user/encryption", {
+        method: "POST",
+        headers: {
+            apikey: token,
+            userid: String(userId),
+            encryptionMode: mode,
+            "X-Gokapi-User": String(window.gokapiUserId ?? "")
+        }
+    });
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.ErrorMessage || "Unable to update encryption policy");
+    }
+    return response.json();
 }

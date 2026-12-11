@@ -1607,11 +1607,11 @@
           "200": {
             "description": "Operation successful"
           },
-          "404": {
-            "description": "Invalid ID supplied"
-          },
           "401": {
             "description": "Invalid API key provided for authentication or API key does not have the required permission"
+          },
+          "404": {
+            "description": "Invalid ID supplied"
           }
         }
       }
@@ -2156,6 +2156,76 @@
           }
         }
       }
+    },
+    "/user/encryption": {
+      "post": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Changes a user's encryption policy",
+        "description": "Requires API permission MANAGE_USERS. Changes apply to new uploads; existing files retain their encryption. Plain and E2EE overrides require global Level 0 or Level 3.",
+        "operationId": "userencryption",
+        "security": [
+          {
+            "apikey": [
+              "MANAGE_USERS"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userid",
+            "in": "header",
+            "description": "The ID of the user whose policy should change",
+            "required": true,
+            "style": "simple",
+            "explode": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "encryptionMode",
+            "in": "header",
+            "description": "The encryption policy for new uploads",
+            "required": true,
+            "style": "simple",
+            "explode": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inherit",
+                "plain",
+                "e2ee"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter supplied"
+          },
+          "401": {
+            "description": "Invalid API key provided for authentication or API key does not have the required permission"
+          },
+          "403": {
+            "description": "Policy change not permitted"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2557,6 +2627,15 @@
           "userLevel": {
             "type": "integer",
             "example": 2
+          },
+          "encryptionMode": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "description": "0 = inherit (omitted by default), 1 = plain, 2 = E2EE"
           }
         },
         "description": "NewUser is the struct used for the result after creating a new API key",
@@ -2590,6 +2669,20 @@
           "MaxChunksize": {
             "type": "integer",
             "example": 40
+          },
+          "EndToEndEncryptionEnabled": {
+            "type": "boolean"
+          },
+          "EncryptionMode": {
+            "type": "string",
+            "enum": [
+              "inherit",
+              "plain",
+              "e2ee"
+            ]
+          },
+          "PlaintextUploadsAllowed": {
+            "type": "boolean"
           }
         },
         "description": "ConfigInfo is the struct used for returning configuration data"

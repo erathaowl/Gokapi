@@ -718,7 +718,7 @@ function TestAWS(button, isManual) {
 					
 {{ if not .IsInitialSetup }}
 				<div class="setup-alert setup-alert-danger">
-					<b>Warning:</b> Changing the encryption level will delete all existing encrypted files! Other existing files will remain unencrypted.
+					<b>Warning:</b> Changing server-side encryption may delete server-encrypted files. End-to-end encrypted files retain their keys unless explicitly reset. Existing plaintext files remain unencrypted.
 				</div>
 {{ end }}
 					
@@ -833,7 +833,7 @@ function TestAWS(button, isManual) {
 				     <label class="setup-option">
 				     <input type="hidden" name="cleare2e.unchecked" value="false">
 				     <input name="cleare2e" type="checkbox" value="true">
-				     <span>Reset end-to-end password (you will lose access to already encrypted files)</span>
+				     <span>Reset inherited end-to-end keys and expire their encrypted files (explicit user policies are preserved)</span>
 				     </label>
 				     </div>
 
@@ -854,7 +854,7 @@ function TestAWS(button, isManual) {
 					
 {{ if not .IsInitialSetup }}
 				<div class="setup-alert setup-alert-danger">
-					<b>Warning:</b> Changing the encryption password will delete all existing encrypted files! Other existing files will remain unencrypted.
+					<b>Warning:</b> Changing the server-side encryption password will delete server-encrypted files. End-to-end and plaintext files are preserved.
 				</div>
 {{ end }}
 					

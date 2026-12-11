@@ -160,6 +160,13 @@ var routes = []apiRoute{
 		RequestParser: &paramUserCreate{},
 	},
 	{
+		Url:           "/user/encryption",
+		ApiPerm:       models.ApiPermManageUsers,
+		AdminOnly:     true,
+		execution:     apiUserEncryption,
+		RequestParser: &paramUserEncryption{},
+	},
+	{
 		Url:           "/user/changeRank",
 		ApiPerm:       models.ApiPermManageUsers,
 		execution:     apiChangeUserRank,
@@ -520,6 +527,27 @@ type paramUserCreate struct {
 
 func (p *paramUserCreate) ProcessParameter(_ *http.Request) error { return nil }
 
+type paramUserEncryption struct {
+	Id int `header:"userid" required:"true"`
+	ModeRaw string `header:"encryptionMode" required:"true"`
+	Mode models.UserEncryptionMode
+	foundHeaders map[string]bool
+}
+
+func (p *paramUserEncryption) ProcessParameter(_ *http.Request) error {
+	switch p.ModeRaw {
+	case "inherit":
+		p.Mode = models.EncryptionInherit
+	case "plain":
+		p.Mode = models.EncryptionPlain
+	case "e2ee":
+		p.Mode = models.EncryptionE2EE
+	default:
+		return errors.New("invalid encryption policy")
+	}
+	return nil
+}
+
 type paramUserChangeRank struct {
 	Id           int    `header:"userid" required:"true"`
 	newRankRaw   string `header:"newRank" required:"true"`
@@ -600,10 +628,12 @@ func (p *paramUserResetPw) ProcessParameter(_ *http.Request) error { return nil 
 
 type paramE2eStore struct {
 	EncryptedInfo models.E2EInfoEncrypted
+	Initialize bool
 	foundHeaders  map[string]bool
 }
 
 func (p *paramE2eStore) ProcessParameter(r *http.Request) error {
+	p.Initialize = r.Header.Get("X-Gokapi-E2EE-Init") == "true"
 	const maxBodySize = 5 * 1024 * 1024 // 5MB in bytes
 	bodyReader := http.MaxBytesReader(nil, r.Body, maxBodySize)
 

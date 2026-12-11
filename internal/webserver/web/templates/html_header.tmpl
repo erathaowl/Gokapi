@@ -16,6 +16,7 @@
 	<link href="./assets/dist/icons/bootstrap-icons.min.css" rel="stylesheet">
 	<script src="./js/min/all_public.min.{{ template "version_number"}}.js"></script>
 {{ if .IsAdminView }}
+	<script>window.gokapiUserId = {{.ActiveUser.Id}};</script>
         <title>{{.PublicName}} Admin</title>
 	<script src="./assets/dist/js/dropzone.min.js?v={{ template "version_number"}}"></script>
 	<script src="./assets/dist/js/clipboard.min.js"></script>
@@ -79,7 +80,7 @@
           <h1>{{.PublicName}}</h1>
           <nav class="nav nav-masthead justify-content-center">
             <a class="nav-link {{ if eq .ActiveView 0}}active{{ end }}" href="./admin">Upload</a>
-            {{ if .ActiveUser.HasPermissionCreateFileRequests }}
+            {{ if and .ActiveUser.HasPermissionCreateFileRequests (ne .ActiveUser.EncryptionMode.Label "e2ee") }}
             <a class="nav-link {{ if eq .ActiveView 4 }}active{{ end }}" href="./filerequests">File Requests</a>
             {{ end }}
             {{ if and .ActiveUser.HasPermissionManageUsers .IsUserTabAvailable }}

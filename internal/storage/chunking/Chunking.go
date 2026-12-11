@@ -1,6 +1,8 @@
 package chunking
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"errors"
 	"io"
 	"mime/multipart"
@@ -79,6 +81,12 @@ var regexUuidInput = regexp.MustCompile("[^a-zA-Z0-9-]")
 
 func sanitiseUuid(input string) string {
 	return regexUuidInput.ReplaceAllString(input, "_")
+}
+
+// ScopedID binds a temporary upload to its owner, request and encryption mode.
+func ScopedID(userID int, requestID, chunkID string, encrypted bool) string {
+	digest := sha256.Sum256([]byte(fmt.Sprintf("%d:%q:%t:%s", userID, requestID, encrypted, sanitiseUuid(chunkID))))
+	return fmt.Sprintf("scoped-%x", digest)
 }
 
 // ParseFileHeader parses the formdata and returns a FileHeader

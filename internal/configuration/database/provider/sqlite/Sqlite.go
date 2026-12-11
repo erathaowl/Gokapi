@@ -22,7 +22,7 @@ type DatabaseProvider struct {
 }
 
 // DatabaseSchemeVersion contains the version number to be expected from the current database. If lower, an upgrade will be performed
-const DatabaseSchemeVersion = 16
+const DatabaseSchemeVersion = 17
 
 // New returns an instance
 func New(dbConfig models.DbConnection) (DatabaseProvider, error) {
@@ -48,6 +48,16 @@ func (p DatabaseProvider) Upgrade(currentDbVersion int) {
 		fmt.Println("Error: Gokapi runs >=v2.0.0, but Database is <v2.0.0. Please update to v2.0.0 first.")
 		osExit(1)
 		return
+	}
+	// Add the user column before older migrations that read or save users.
+	if currentDbVersion < 17 {
+		rows, err := p.sqliteDb.Query("SELECT EncryptionMode FROM Users LIMIT 0")
+		if err == nil {
+			rows.Close()
+		} else {
+			err = p.rawSqlite(`ALTER TABLE Users ADD COLUMN EncryptionMode INTEGER NOT NULL DEFAULT 0;`)
+			helper.Check(err)
+		}
 	}
 	// < v2.2.0-dev
 	if currentDbVersion < 11 {
@@ -276,6 +286,7 @@ func (p DatabaseProvider) createNewDatabase() error {
 			"Userlevel"	INTEGER NOT NULL,
 			"LastOnline"	INTEGER NOT NULL DEFAULT 0,
 			"ResetPassword"	INTEGER NOT NULL DEFAULT 0,
+			"EncryptionMode"	INTEGER NOT NULL DEFAULT 0,
 			PRIMARY KEY("Id" AUTOINCREMENT)
 		);
 		CREATE TABLE "UploadRequests" (

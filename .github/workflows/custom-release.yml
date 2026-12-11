@@ -121,11 +121,11 @@ jobs:
           GOKAPI_AWS_BUCKET=gokapi GOKAPI_AWS_REGION=eu-central-1 GOKAPI_AWS_KEY=keyid GOKAPI_AWS_KEY_SECRET=secret go test ./... -count=1 -tags=test,awstest
           go test -race -count=1 -tags=test,noaws ./internal/webserver/authentication/... ./internal/configuration/database/dbabstraction
 
-      - name: Test native passkey flow in Chromium
+      - name: Test passkeys and per-user encryption in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/gokapi-passkey-browser" --no-save --ignore-scripts playwright@1.56.1
           "$RUNNER_TEMP/gokapi-passkey-browser/node_modules/.bin/playwright" install chromium --with-deps
-          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^TestPasskeyBrowser$'
+          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^(TestPasskeyBrowser|TestPerUserEncryptionBrowser)$'
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
