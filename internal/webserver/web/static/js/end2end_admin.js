@@ -184,47 +184,41 @@ function decryptFileEntries(fileMap) {
 }
 
 async function uploadChunk(file, chunkIndex, encryptedTotalSize, plainTextSize, chunkSize, bytesWritten) {
-    let isLastChunk = false;
-    let bytesReadPlaintext = chunkIndex * chunkSize;
-    let readEnd = bytesReadPlaintext + chunkSize;
+    // The cipher may buffer part of the plaintext, so its output is not
+    // necessarily the same size as an input chunk. Only send full ciphertext
+    // chunks until the final flush.
+    let pending = new Uint8Array(0);
+    try {
+        for (let index = chunkIndex; index < file.upload.totalChunkCount; index++) {
+            const start = index * chunkSize;
+            const last = index === file.upload.totalChunkCount - 1;
+            const end = last ? plainTextSize : Math.min(start + chunkSize, plainTextSize);
+            const block = await file.slice(start, end).arrayBuffer();
+            const encrypted = await GokapiE2EUploadChunk(file.upload.uuid, block.byteLength, last, new Uint8Array(block));
+            if (encrypted instanceof Error) throw encrypted;
 
-    if (chunkIndex === file.upload.totalChunkCount - 1) {
-        isLastChunk = true;
-        readEnd = plainTextSize;
-    }
+            const combined = new Uint8Array(pending.length + encrypted.length);
+            combined.set(pending);
+            combined.set(encrypted, pending.length);
+            let offset = 0;
+            while (combined.length - offset >= chunkSize || (last && offset < combined.length)) {
+                const data = combined.subarray(offset, Math.min(offset + chunkSize, combined.length));
+                const err = await postChunk(file.upload.uuid, bytesWritten, encryptedTotalSize, data, file);
+                if (err !== null) throw new Error(err);
+                bytesWritten += data.length;
+                offset += data.length;
+            }
+            pending = combined.slice(offset);
+        }
+        if (bytesWritten !== encryptedTotalSize) throw new Error("Encrypted upload size mismatch");
 
-
-    let dataBlock = file.webkitSlice ?
-        file.webkitSlice(bytesReadPlaintext, readEnd) :
-        file.slice(bytesReadPlaintext, readEnd);
-
-    let data = await dataBlock.arrayBuffer();
-
-    let dataEnc = await GokapiE2EUploadChunk(file.upload.uuid, data.byteLength, isLastChunk, new Uint8Array(data));
-    if (dataEnc instanceof Error) {
-        dropzoneUploadError(file, dataEnc);
-        return;
-    }
-    let err = await postChunk(file.upload.uuid, bytesWritten, encryptedTotalSize, dataEnc, file);
-    if (err !== null) {
-        file.accepted = false;
-        dropzoneObject._errorProcessing([file], err);
-        return;
-    }
-    bytesWritten = bytesWritten + dataEnc.byteLength;
-    data = null;
-    dataEnc = null;
-    dataBlock = null;
-
-    if (!isLastChunk) {
-        await uploadChunk(file, chunkIndex + 1, encryptedTotalSize, plainTextSize, chunkSize, bytesWritten)
-    } else {
         file.status = Dropzone.SUCCESS;
-        dropzoneObject.emit("success", file, 'success', null);
+        dropzoneObject.emit("success", file, "success", null);
         dropzoneObject.emit("complete", file);
         dropzoneObject.processQueue();
-
         dropzoneObject.options.chunksUploaded(file, () => {});
+    } catch (error) {
+        dropzoneUploadError(file, error);
     }
 }
 
