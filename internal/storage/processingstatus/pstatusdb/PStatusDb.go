@@ -1,6 +1,7 @@
 package pstatusdb
 
 import (
+	"strconv"
 	"sync"
 	"time"
 
@@ -10,6 +11,10 @@ import (
 var statusMap = make(map[string]models.UploadStatus)
 var statusMutex sync.RWMutex
 var startCleanupOnce sync.Once
+
+func statusKey(status models.UploadStatus) string {
+	return strconv.Itoa(status.UserId) + ":" + status.ChunkId
+}
 
 // getAll returns all UploadStatus that were created in the last 24 hours
 func getAll() []models.UploadStatus {
@@ -38,13 +43,13 @@ func GetAllForUser(userId int) []models.UploadStatus {
 // Set saves the upload status for 24 hours
 func Set(status models.UploadStatus) {
 	statusMutex.Lock()
-	oldStatus, ok := statusMap[status.ChunkId]
+	oldStatus, ok := statusMap[statusKey(status)]
 	if ok && oldStatus.CurrentStatus > status.CurrentStatus {
 		statusMutex.Unlock()
 		return
 	}
 	status.Creation = time.Now().Unix()
-	statusMap[status.ChunkId] = status
+	statusMap[statusKey(status)] = status
 	statusMutex.Unlock()
 	startCleanupOnce.Do(func() { go doGarbageCollection(true) })
 }
@@ -55,7 +60,7 @@ func deleteAllExpiredStatus() {
 	newStatusMap := make(map[string]models.UploadStatus)
 	for _, status := range statusMap {
 		if status.Creation > cutOff {
-			newStatusMap[status.ChunkId] = status
+			newStatusMap[statusKey(status)] = status
 		}
 	}
 	statusMap = newStatusMap

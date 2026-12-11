@@ -64,8 +64,14 @@ func isChunkMinChunkSize(r *http.Request, offset, fileSize int64) bool {
 	return false
 }
 
+// ChunkScope specifies the owner and encryption mode of a temporary upload.
+type ChunkScope struct {
+	UserID int
+	Encrypted bool
+}
+
 // ProcessNewChunk processes a file chunk upload request
-func ProcessNewChunk(w http.ResponseWriter, r *http.Request, isApiCall bool, filerequestId string, maxFileSize int64) (int, error) {
+func ProcessNewChunk(w http.ResponseWriter, r *http.Request, isApiCall bool, filerequestId string, maxFileSize int64, scopes ...ChunkScope) (int, error) {
 	err := r.ParseMultipartForm(int64(configuration.Get().MaxMemory) * 1024 * 1024)
 	if err != nil {
 		return errorcodes.CannotParse, err
@@ -93,6 +99,9 @@ func ProcessNewChunk(w http.ResponseWriter, r *http.Request, isApiCall bool, fil
 		}
 	}
 
+	if len(scopes) > 0 {
+		chunkInfo.UUID = chunking.ScopedID(scopes[0].UserID, filerequestId, chunkInfo.UUID, scopes[0].Encrypted)
+	}
 	err = chunking.NewChunk(file, header, chunkInfo, maxFileSize)
 	defer file.Close()
 	if err != nil {

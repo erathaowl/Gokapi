@@ -1,6 +1,14 @@
 package encryption
 
-import "github.com/forceu/gokapi/internal/models"
+import (
+	"sync"
+
+	"github.com/forceu/gokapi/internal/models"
+)
+
+// PolicyMutex coordinates policy changes with uploads and file mutations.
+// Concurrent uploads take a read lock; policy changes take the write lock.
+var PolicyMutex sync.RWMutex
 
 // UserPolicySupported restricts explicit policies to global modes that do not
 // use server-side encryption. Inherit preserves the original behaviour.

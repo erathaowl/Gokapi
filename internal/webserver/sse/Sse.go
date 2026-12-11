@@ -1,6 +1,7 @@
 package sse
 
 import (
+	"strconv"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -119,6 +120,11 @@ func GetStatusSSE(w http.ResponseWriter, r *http.Request) {
 	user, err := authentication.GetUserFromRequest(r)
 	if err != nil {
 		_, _ = w.Write([]byte("Internal server error"))
+		return
+	}
+
+	if expected := r.URL.Query().Get("user"); expected != "" && expected != strconv.Itoa(user.Id) {
+		http.Error(w, "Account changed; reload the page", http.StatusForbidden)
 		return
 	}
 

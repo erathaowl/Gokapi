@@ -23,6 +23,7 @@ import (
 	"github.com/forceu/gokapi/internal/storage/chunking/chunkreservation"
 	"github.com/forceu/gokapi/internal/storage/filerequest"
 	"github.com/forceu/gokapi/internal/storage/presign"
+	"github.com/forceu/gokapi/internal/storage/processingstatus"
 	"github.com/forceu/gokapi/internal/webserver/api/mutex/apimutex"
 	"github.com/forceu/gokapi/internal/webserver/api/mutex/e2emutex"
 	"github.com/forceu/gokapi/internal/webserver/authentication/downloadPasswordToken"
@@ -67,6 +68,30 @@ func Process(w http.ResponseWriter, r *http.Request) {
 	}
 	if routing.AdminOnly && !user.IsAdmin() {
 		sendError(w, http.StatusUnauthorized, errorcodes.AdminOnly, "Unauthorized")
+		return
+	}
+	if expected := r.Header.Get("X-Gokapi-User"); expected != "" && expected != strconv.Itoa(user.Id) {
+		sendError(w, http.StatusForbidden, errorcodes.NoPermission, "Account changed; reload the page")
+		return
+	}
+	// Re-read the owner under the policy lock before accepting data or changing
+	// file ownership. Chunk completion revalidates inside its worker.
+	switch routing.Url {
+	case "/chunk/add", "/files/add", "/files/duplicate", "/files/changeOwner", "/files/replace", "/user/delete", "/uploadrequest/chunk/add", "/uploadrequest/chunk/reserve", "/uploadrequest/chunk/unreserve", "/uploadrequest/save":
+		encryption.PolicyMutex.RLock()
+		defer encryption.PolicyMutex.RUnlock()
+		user, ok = database.GetUser(user.Id)
+		if !ok {
+			sendError(w, http.StatusForbidden, errorcodes.NoPermission, "Account no longer exists")
+			return
+		}
+	}
+	if strings.HasPrefix(routing.Url, "/e2e/") && user.EncryptionMode == models.EncryptionE2EE && (!apiKey.IsSystemKey || r.Header.Get("X-Gokapi-User") != strconv.Itoa(user.Id)) {
+		sendError(w, http.StatusForbidden, errorcodes.NoPermission, "Use the authenticated browser for E2EE")
+		return
+	}
+	if routing.Url == "/chunk/complete" && user.EncryptionMode == models.EncryptionE2EE && (!apiKey.IsSystemKey || r.Header.Get("X-Gokapi-User") != strconv.Itoa(user.Id)) {
+		sendError(w, http.StatusForbidden, errorcodes.NoPermission, "Use the authenticated browser for E2EE")
 		return
 	}
 	if routing.RequestParser == nil {
@@ -387,12 +412,15 @@ func apiRestoreFile(w http.ResponseWriter, r requestParser, user models.User, _ 
 	outputFileJson(w, file)
 }
 
-func apiChunkAdd(w http.ResponseWriter, r requestParser, _ models.User, _ models.ApiKey) {
+func apiChunkAdd(w http.ResponseWriter, r requestParser, user models.User, _ models.ApiKey) {
 	request, ok := r.(*paramChunkAdd)
 	if !ok {
 		panic("invalid parameter passed")
 	}
-	statusCode, errCode, errString := processNewChunk(w, request, configuration.Get().MaxFileSizeMB, "")
+	if !allowUpload(w, user, false) {
+		return
+	}
+	statusCode, errCode, errString := processNewChunk(w, request, configuration.Get().MaxFileSizeMB, "", user.Id)
 	if statusCode != http.StatusOK {
 		sendError(w, statusCode, errCode, errString)
 	}
@@ -436,7 +464,7 @@ func apiChunkUnreserve(w http.ResponseWriter, r requestParser, _ models.User, ap
 		return
 	}
 	chunkreservation.SetComplete(fileRequest.Id, request.Uuid)
-	_ = chunking.DeleteChunk(request.Uuid)
+	_ = chunking.DeleteChunk(chunking.ScopedID(fileRequest.UserId, fileRequest.Id, request.Uuid, false))
 	_, _ = w.Write([]byte(`{"Result":"OK"}`))
 }
 
@@ -451,7 +479,7 @@ func apiChunkUploadRequestAdd(w http.ResponseWriter, r requestParser, user model
 		return
 	}
 	maxUpload := getUploadRequestMaxSizeMb(fileRequest, user)
-	statusCode, errorCode, errString := processNewChunk(w, request, maxUpload, fileRequest.Id)
+	statusCode, errorCode, errString := processNewChunk(w, request, maxUpload, fileRequest.Id, fileRequest.UserId)
 	if statusCode != http.StatusOK {
 		sendError(w, statusCode, errorCode, errString)
 	}
@@ -473,6 +501,10 @@ func checkFileRequestAndApiKey(fileRequestId string, apiKey models.ApiKey) (mode
 	if !ok {
 		return models.FileRequest{}, false, http.StatusNotFound, errorcodes.NotFound, "FileRequest does not exist with the given ID"
 	}
+	owner, exists := database.GetUser(fileRequest.UserId)
+	if !exists || !encryption.UserUploadAllowed(owner, configuration.Get().Encryption.Level, false) {
+		return models.FileRequest{}, false, http.StatusForbidden, errorcodes.NoPermission, "Plaintext file requests are unavailable for this account"
+	}
 	if fileRequest.ApiKey != apiKey.Id {
 		return models.FileRequest{}, false, http.StatusUnauthorized, errorcodes.InvalidApiKey, "Invalid API key"
 	}
@@ -489,13 +521,13 @@ type chunkParams interface {
 	GetRequest() *http.Request
 }
 
-func processNewChunk(w http.ResponseWriter, request chunkParams, maxFileSizeMb int, filerequestId string) (int, int, string) {
+func processNewChunk(w http.ResponseWriter, request chunkParams, maxFileSizeMb int, filerequestId string, userID int) (int, int, string) {
 	maxUpload := int64(maxFileSizeMb) * 1024 * 1024
 	if request.GetRequest().ContentLength > maxUpload {
 		return http.StatusBadRequest, errorcodes.FileTooLarge, storage.ErrorFileTooLarge.Error()
 	}
 	request.GetRequest().Body = http.MaxBytesReader(w, request.GetRequest().Body, maxUpload)
-	errCode, err := fileupload.ProcessNewChunk(w, request.GetRequest(), true, filerequestId, maxUpload)
+	errCode, err := fileupload.ProcessNewChunk(w, request.GetRequest(), true, filerequestId, maxUpload, fileupload.ChunkScope{UserID: userID})
 	if err != nil {
 		return http.StatusBadRequest, errCode, err.Error()
 	}
@@ -507,13 +539,25 @@ func apiChunkComplete(w http.ResponseWriter, r requestParser, user models.User, 
 	if !ok {
 		panic("invalid parameter passed")
 	}
+	if !allowUpload(w, user, request.IsE2E) {
+		_ = chunking.DeleteChunk(chunking.ScopedID(user.Id, "", request.Uuid, request.IsE2E))
+		return
+	}
+	if request.IsE2E {
+		if request.RealSize < 0 {
+			sendError(w, http.StatusBadRequest, errorcodes.InvalidUserInput, "Invalid plaintext size")
+			return
+		}
+		request.FileHeader.Filename = "Encrypted File"
+		request.FileHeader.ContentType = ""
+	}
 	uploadParams := fileupload.CreateUploadConfig(request.AllowedDownloads,
 		request.ExpiryDays,
 		request.Password,
 		request.UnlimitedTime,
 		request.UnlimitedDownloads,
 		request.IsE2E,
-		request.FileSize,
+		request.RealSize,
 		"")
 	if request.IsNonBlocking {
 		doNonBlockingPartCompleteChunk(nil, request.Uuid, request.FileHeader, user, uploadParams)
@@ -536,9 +580,31 @@ func doNonBlockingPartCompleteChunk(w http.ResponseWriter, uuid string, fileHead
 }
 
 func doBlockingPartCompleteChunk(w http.ResponseWriter, uuid string, fileHeader chunking.FileHeader, user models.User, uploadParameters models.UploadParameters) {
-	file, err := fileupload.CompleteChunk(uuid, fileHeader, user.Id, uploadParameters)
+	encryption.PolicyMutex.RLock()
+	defer encryption.PolicyMutex.RUnlock()
+	storageID := chunking.ScopedID(user.Id, uploadParameters.FileRequestId, uuid, uploadParameters.IsEndToEndEncrypted)
+	current, exists := database.GetUser(user.Id)
+	if !exists || !encryption.UserUploadAllowed(current, configuration.Get().Encryption.Level, uploadParameters.IsEndToEndEncrypted) {
+		_ = chunking.DeleteChunk(storageID)
+		err := errors.New("Upload rejected: account encryption policy changed")
+		processingstatus.Set(uuid, processingstatus.StatusError, models.File{}, user.Id, err)
+		sendError(w, http.StatusForbidden, errorcodes.NoPermission, err.Error())
+		return
+	}
+	if uploadParameters.FileRequestId != "" {
+		request, exists := database.GetFileRequest(uploadParameters.FileRequestId)
+		if !exists || request.UserId != user.Id {
+			_ = chunking.DeleteChunk(storageID)
+			err := errors.New("File request owner changed")
+			processingstatus.Set(uuid, processingstatus.StatusError, models.File{}, user.Id, err)
+			sendError(w, http.StatusForbidden, errorcodes.NoPermission, err.Error())
+			return
+		}
+	}
+	file, err := storage.NewFileFromScopedChunk(uuid, storageID, fileHeader, user.Id, uploadParameters)
 	if err != nil {
-		_ = chunking.DeleteChunk(uuid)
+		_ = chunking.DeleteChunk(storageID)
+		processingstatus.Set(uuid, processingstatus.StatusError, models.File{}, user.Id, err)
 		sendError(w, http.StatusBadRequest, errorcodes.UnspecifiedError, err.Error())
 		return
 	}
@@ -558,6 +624,11 @@ func apiChunkUploadRequestComplete(w http.ResponseWriter, r requestParser, user 
 	fileRequest, ok, status, errorCode, errorMsg := checkFileRequestAndApiKey(request.FileRequestId, apikey)
 	if !ok {
 		sendError(w, status, errorCode, errorMsg)
+		return
+	}
+	user, ok = database.GetUser(fileRequest.UserId)
+	if !ok {
+		sendError(w, http.StatusForbidden, errorcodes.NoPermission, "File request owner no longer exists")
 		return
 	}
 	uploadParams := fileupload.CreateUploadConfig(0,
@@ -586,17 +657,21 @@ func apiVersionInfo(w http.ResponseWriter, _ requestParser, _ models.User, _ mod
 	helper.Check(err)
 	_, _ = w.Write(result)
 }
-func apiConfigInfo(w http.ResponseWriter, _ requestParser, _ models.User, _ models.ApiKey) {
+func apiConfigInfo(w http.ResponseWriter, _ requestParser, user models.User, _ models.ApiKey) {
 	type configInfo struct {
 		MaxFilesize               int
 		MaxChunksize              int
 		EndToEndEncryptionEnabled bool
+		EncryptionMode string
+		PlaintextUploadsAllowed bool
 	}
 	config := configuration.Get()
 	result, err := json.Marshal(configInfo{
 		MaxFilesize:               config.MaxFileSizeMB,
 		MaxChunksize:              config.ChunkSize,
-		EndToEndEncryptionEnabled: config.Encryption.Level == encryption.EndToEndEncryption,
+		EndToEndEncryptionEnabled: encryption.UserEncryptionLevel(user, config.Encryption.Level) == encryption.EndToEndEncryption,
+		EncryptionMode: user.EncryptionMode.String(),
+		PlaintextUploadsAllowed: encryption.UserUploadAllowed(user, config.Encryption.Level, false),
 	})
 	helper.Check(err)
 	_, _ = w.Write(result)
@@ -767,6 +842,9 @@ func apiUploadFile(w http.ResponseWriter, r requestParser, user models.User, _ m
 	if !ok {
 		panic("invalid parameter passed")
 	}
+	if !allowUpload(w, user, false) {
+		return
+	}
 	maxUpload := int64(configuration.Get().MaxFileSizeMB) * 1024 * 1024
 	if request.Request.ContentLength > maxUpload {
 		sendError(w, http.StatusBadRequest, errorcodes.FileTooLarge, storage.ErrorFileTooLarge.Error())
@@ -793,6 +871,13 @@ func apiDuplicateFile(w http.ResponseWriter, r requestParser, user models.User, 
 	}
 	if file.UserId != user.Id && !user.HasPermission(models.UserPermListOtherUploads) {
 		sendError(w, http.StatusUnauthorized, errorcodes.NoPermission, "No permission to duplicate this file")
+		return
+	}
+	if file.Encryption.IsEndToEndEncrypted {
+		sendError(w, http.StatusBadRequest, errorcodes.EndToEndNotSupported, "End-to-End encrypted files cannot be duplicated")
+		return
+	}
+	if !allowFileAssignment(w, user, file) {
 		return
 	}
 	uploadConfig := fileupload.CreateUploadConfig(request.AllowedDownloads,
@@ -830,9 +915,16 @@ func apiChangeFileOwner(w http.ResponseWriter, r requestParser, user models.User
 		sendError(w, http.StatusUnauthorized, errorcodes.NoPermission, "No permission to edit this file")
 		return
 	}
-	_, exists := database.GetUser(request.NewOwner)
+	newOwner, exists := database.GetUser(request.NewOwner)
 	if !exists {
 		sendError(w, http.StatusBadRequest, errorcodes.NotFound, "User does not exist")
+		return
+	}
+	if file.Encryption.IsEndToEndEncrypted {
+		sendError(w, http.StatusBadRequest, errorcodes.EndToEndNotSupported, "End-to-End encrypted files cannot change owner")
+		return
+	}
+	if !allowFileAssignment(w, newOwner, file) {
 		return
 	}
 	file.UserId = request.NewOwner
@@ -876,6 +968,16 @@ func apiReplaceFile(w http.ResponseWriter, r requestParser, user models.User, ap
 		return
 	}
 
+	if !fileOriginal.Encryption.IsEndToEndEncrypted && !fileNewContent.Encryption.IsEndToEndEncrypted {
+		owner, exists := database.GetUser(fileOriginal.UserId)
+		if !exists {
+			sendError(w, http.StatusForbidden, errorcodes.NoPermission, "File owner no longer exists")
+			return
+		}
+		if !allowFileAssignment(w, owner, fileNewContent) {
+			return
+		}
+	}
 	modifiedFile, err := storage.ReplaceFile(request.Id, request.IdNewContent, request.DeleteNewFile)
 	if err != nil {
 		switch {
@@ -1086,6 +1188,20 @@ func apiDeleteUser(w http.ResponseWriter, r requestParser, user models.User, _ m
 		sendError(w, http.StatusBadRequest, errorcodes.ResourceCanNotBeEdited, "Cannot delete yourself")
 		return
 	}
+	if !request.DeleteFiles {
+		for _, file := range database.GetAllMetadata() {
+			if file.UserId != userToDelete.Id {
+				continue
+			}
+			if file.Encryption.IsEndToEndEncrypted {
+				sendError(w, http.StatusBadRequest, errorcodes.EndToEndNotSupported, "Delete the user's encrypted files explicitly before deleting the account")
+				return
+			}
+			if !allowFileAssignment(w, user, file) {
+				return
+			}
+		}
+	}
 	logging.LogUserDeletion(userToDelete, user)
 
 	database.DeleteAllSessionsByUser(userToDelete.Id)
@@ -1193,9 +1309,11 @@ func apiE2eGet(w http.ResponseWriter, _ requestParser, user models.User, _ model
 	info := database.GetEnd2EndInfo(user.Id)
 	// If e2e is supported for upload requests at some point, this needs to be changed
 	files := getFilesForUser(user, false, true)
-	ids := make([]string, len(files))
-	for i, file := range files {
-		ids[i] = file.Id
+	ids := make([]string, 0, len(files))
+	for _, file := range files {
+		if file.UploaderId == user.Id {
+			ids = append(ids, file.Id)
+		}
 	}
 	info.AvailableFiles = ids
 	bytesE2e, err := json.Marshal(info)
@@ -1212,6 +1330,33 @@ func apiE2eSet(w http.ResponseWriter, r requestParser, user models.User, _ model
 	request, ok := r.(*paramE2eStore)
 	if !ok {
 		panic("invalid parameter passed")
+	}
+	encryption.PolicyMutex.RLock()
+	defer encryption.PolicyMutex.RUnlock()
+	id := strconv.Itoa(user.Id)
+	apimutex.Lock(apimutex.TypeUser, id)
+	defer apimutex.Unlock(apimutex.TypeUser, id)
+	current, exists := database.GetUser(user.Id)
+	if !exists || !request.EncryptedInfo.HasBeenSetUp() {
+		sendError(w, http.StatusBadRequest, errorcodes.InvalidUserInput, "Invalid E2EE configuration")
+		return
+	}
+	old := database.GetEnd2EndInfo(user.Id)
+	if request.Initialize && old.HasBeenSetUp() {
+		sendError(w, http.StatusConflict, errorcodes.InvalidUserInput, "E2EE is already initialized")
+		return
+	}
+	if !old.HasBeenSetUp() {
+		if encryption.UserEncryptionLevel(current, configuration.Get().Encryption.Level) != encryption.EndToEndEncryption {
+			sendError(w, http.StatusForbidden, errorcodes.NoPermission, "E2EE is not enabled for this account")
+			return
+		}
+		for _, file := range database.GetAllMetadata() {
+			if file.UserId == user.Id && file.Encryption.IsEndToEndEncrypted {
+				sendError(w, http.StatusConflict, errorcodes.InvalidUserInput, "Existing encrypted files require the original E2EE configuration")
+				return
+			}
+		}
 	}
 	database.SaveEnd2EndInfo(request.EncryptedInfo, user.Id)
 	_, _ = w.Write([]byte("{\"result\":\"OK\"}"))
@@ -1292,6 +1437,9 @@ func apiURequestSave(w http.ResponseWriter, r requestParser, user models.User, _
 			return
 		}
 	} else {
+		if !allowUpload(w, user, false) {
+			return
+		}
 		uploadRequest = filerequest.New(user)
 		apiKey := generateNewKey(false, user.Id, "File Request Public Access", uploadRequest.Id)
 		uploadRequest.ApiKey = apiKey.Id
@@ -1442,4 +1590,52 @@ func isValidApiKey(key string, modifyTime bool, requiredPermissionApiKey models.
 		return user, savedKey, true
 	}
 	return models.User{}, models.ApiKey{}, false
+}
+
+func allowUpload(w http.ResponseWriter, user models.User, encrypted bool) bool {
+	if !encryption.UserUploadAllowed(user, configuration.Get().Encryption.Level, encrypted) {
+		sendError(w, http.StatusForbidden, errorcodes.NoPermission, "Upload conflicts with the account encryption policy")
+		return false
+	}
+	return true
+}
+
+func allowFileAssignment(w http.ResponseWriter, owner models.User, file models.File) bool {
+	if !allowUpload(w, owner, file.Encryption.IsEndToEndEncrypted) {
+		return false
+	}
+	if owner.EncryptionMode == models.EncryptionPlain && file.Encryption.IsEncrypted {
+		sendError(w, http.StatusForbidden, errorcodes.NoPermission, "Encrypted files cannot be assigned to a plaintext account")
+		return false
+	}
+	return true
+}
+
+func apiUserEncryption(w http.ResponseWriter, r requestParser, actor models.User, _ models.ApiKey) {
+	request := r.(*paramUserEncryption)
+	encryption.PolicyMutex.Lock()
+	defer encryption.PolicyMutex.Unlock()
+	id := strconv.Itoa(request.Id)
+	apimutex.Lock(apimutex.TypeUser, id)
+	defer apimutex.Unlock(apimutex.TypeUser, id)
+	currentActor, exists := database.GetUser(actor.Id)
+	target, found := database.GetUser(request.Id)
+	if !found {
+		sendError(w, http.StatusNotFound, errorcodes.NotFound, "User not found")
+		return
+	}
+	if !exists || !currentActor.HasPermissionManageUsers() || (!currentActor.IsSuperAdmin() && (!currentActor.IsAdmin() || target.IsAdmin())) {
+		sendError(w, http.StatusForbidden, errorcodes.NoPermission, "No permission to change encryption policy")
+		return
+	}
+	if !encryption.UserPolicySupported(request.Mode, configuration.Get().Encryption.Level) {
+		sendError(w, http.StatusBadRequest, errorcodes.InvalidUserInput, "Explicit policies require a global Level 0 or Level 3 configuration")
+		return
+	}
+	previous := target.EncryptionMode
+	target.EncryptionMode = request.Mode
+	database.SaveUser(target, false)
+	logging.LogUserEdit(target, currentActor)
+	log.Printf("Encryption policy for user %d changed by user %d: %s -> %s", target.Id, actor.Id, previous, target.EncryptionMode)
+	_, _ = io.WriteString(w, target.ToJson())
 }

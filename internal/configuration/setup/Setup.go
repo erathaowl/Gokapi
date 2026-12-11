@@ -647,7 +647,8 @@ func parseEncryptionAndDelete(result *models.Configuration, formObjects *[]jsonF
 		return e2eConfig, nil
 	}
 	if !isInitialSetup {
-		e2eConfig.DeleteEncryptedStorage = true
+		oldLevel := configuration.Get().Encryption.Level
+		e2eConfig.DeleteEncryptedStorage = oldLevel != encryption.NoEncryption && oldLevel != encryption.EndToEndEncryption
 	}
 
 	result.Encryption = models.Encryption{}
@@ -827,6 +828,17 @@ func handleResult(w http.ResponseWriter, r *http.Request, server *http.Server) {
 	if err != nil {
 		outputError(w, err)
 		return
+	}
+	if !isInitialSetup {
+		configuration.ConnectDatabase()
+		for _, user := range database.GetAllUsers() {
+			if !encryption.UserPolicySupported(user.EncryptionMode, newConfig.Encryption.Level) {
+				database.Close()
+				outputError(w, errors.New("Set all user encryption policies to Inherit before selecting server-side encryption"))
+				return
+			}
+		}
+		database.Close()
 	}
 	configuration.LoadFromSetup(newConfig, cloudSettings, e2eConfig, authInfo.PasswordInternalAuth)
 	w.WriteHeader(200)

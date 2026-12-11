@@ -162,7 +162,17 @@ func LoadFromSetup(config models.Configuration, cloudConfig *cloudconfig.CloudCo
 	database.DeleteAllSessions()
 	if e2eConfig.DeleteEnd2EndEncryption {
 		for _, user := range database.GetAllUsers() {
+			if user.EncryptionMode != models.EncryptionInherit {
+				continue
+			}
 			database.DeleteEnd2EndInfo(user.Id)
+			for _, file := range database.GetAllMetadata() {
+				if file.UserId == user.Id && file.Encryption.IsEndToEndEncrypted {
+					file.UnlimitedTime = false
+					file.ExpireAt = 0
+					database.SaveMetaData(file)
+				}
+			}
 		}
 	}
 	if e2eConfig.DeleteEncryptedStorage {
@@ -181,7 +191,7 @@ func GetEnvironment() environment.Environment {
 func deleteAllEncryptedStorage() {
 	files := database.GetAllMetadata()
 	for _, file := range files {
-		if file.Encryption.IsEncrypted {
+		if file.Encryption.IsEncrypted && !file.Encryption.IsEndToEndEncrypted {
 			file.UnlimitedTime = false
 			file.ExpireAt = 0
 			database.SaveMetaData(file)

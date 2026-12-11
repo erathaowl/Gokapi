@@ -385,6 +385,10 @@ func handleGenerateAuthToken(w http.ResponseWriter, r *http.Request) {
 		}
 		user = current
 	}
+	if expected := r.Header.Get("X-Gokapi-User"); expected != "" && expected != strconv.Itoa(user.Id) {
+		http.Error(w, "Account changed; reload the page", http.StatusForbidden)
+		return
+	}
 	permString := r.Header.Get("permission")
 	var permission models.ApiPermission
 	for _, perm := range strings.Split(permString, ",") {
@@ -790,8 +794,7 @@ func showAdminMenu(w http.ResponseWriter, r *http.Request) {
 		panic(err)
 	}
 
-	config := configuration.Get()
-	if config.Encryption.Level == encryption.EndToEndEncryption {
+	if encryption.UserEncryptionLevel(user, configuration.Get().Encryption.Level) == encryption.EndToEndEncryption {
 		e2einfo := database.GetEnd2EndInfo(user.Id)
 		if !e2einfo.HasBeenSetUp() {
 			redirect(w, r, "e2eSetup")
@@ -827,17 +830,17 @@ func showLogs(w http.ResponseWriter, r *http.Request) {
 }
 
 func showE2ESetup(w http.ResponseWriter, r *http.Request) {
-	if configuration.Get().Encryption.Level != encryption.EndToEndEncryption {
-		redirect(w, r, "admin")
-		return
-	}
-
 	user, err := authentication.GetUserFromRequest(r)
 	if err != nil {
 		panic(err)
 	}
 	e2einfo := database.GetEnd2EndInfo(user.Id)
+	if encryption.UserEncryptionLevel(user, configuration.Get().Encryption.Level) != encryption.EndToEndEncryption && !e2einfo.HasBeenSetUp() {
+		redirect(w, r, "admin")
+		return
+	}
 	err = templateFolder.ExecuteTemplate(w, "e2esetup", e2ESetupView{
+		UserID: user.Id,
 		HasBeenSetup:  e2einfo.HasBeenSetUp(),
 		PublicName:    configuration.Get().PublicName,
 		CustomContent: customStaticInfo})
@@ -865,6 +868,7 @@ type DownloadView struct {
 }
 
 type e2ESetupView struct {
+	UserID int
 	IsAdminView    bool
 	IsDownloadView bool
 	HasBeenSetup   bool
@@ -888,6 +892,9 @@ type AdminView struct {
 	IsLogoutAvailable     bool
 	IsUserTabAvailable    bool
 	EndToEndEncryption    bool
+	LoadE2EE bool
+	EncryptionOverridesAvailable bool
+	PlaintextUploadsAllowed bool
 	IncludeFilename       bool
 	IsInternalAuth        bool
 	ShowApiMenu           bool
@@ -1054,7 +1061,11 @@ func (u *AdminView) convertGlobalConfig(view int, user models.User) *AdminView {
 	u.IsLogoutAvailable = authentication.IsLogoutAvailable()
 	u.ShowApiMenu = showApiMenu
 	u.IsUserTabAvailable = config.Authentication.Method != models.AuthenticationDisabled
-	u.EndToEndEncryption = config.Encryption.Level == encryption.EndToEndEncryption
+	u.EndToEndEncryption = encryption.UserEncryptionLevel(user, config.Encryption.Level) == encryption.EndToEndEncryption
+	e2eInfo := database.GetEnd2EndInfo(user.Id)
+	u.LoadE2EE = u.EndToEndEncryption || e2eInfo.HasBeenSetUp()
+	u.EncryptionOverridesAvailable = encryption.UserPolicySupported(models.EncryptionPlain, config.Encryption.Level)
+	u.PlaintextUploadsAllowed = encryption.UserUploadAllowed(user, config.Encryption.Level, false)
 	u.MaxParallelUploads = config.MaxParallelUploads
 	u.DefaultDownloads = configuration.GetEnvironment().DefaultDownloads
 	u.DefaultExpiryDays = configuration.GetEnvironment().DefaultExpiryDays
@@ -1120,6 +1131,11 @@ func showPublicUpload(w http.ResponseWriter, r *http.Request) {
 		errorHandling.RedirectGenericErrorPage(w, r, errorHandling.TypeInvalidFileRequest)
 		return
 	}
+	owner, exists := database.GetUser(request.UserId)
+	if !exists || !encryption.UserUploadAllowed(owner, configuration.Get().Encryption.Level, false) {
+		errorHandling.RedirectGenericErrorPage(w, r, errorHandling.TypeInvalidFileRequest)
+		return
+	}
 	if !request.IsUnlimitedTime() && request.Expiry < time.Now().Unix() {
 		errorHandling.RedirectGenericErrorPage(w, r, errorHandling.TypeInvalidFileRequest)
 		return
@@ -1151,6 +1167,32 @@ func showPublicUpload(w http.ResponseWriter, r *http.Request) {
 // Handling of /uploadChunk
 // If the user is authenticated, this parses the uploaded chunk and stores it
 func uploadChunk(w http.ResponseWriter, r *http.Request) {
+	encryption.PolicyMutex.RLock()
+	defer encryption.PolicyMutex.RUnlock()
+	sessionUser, err := authentication.GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+	user, exists := database.GetUser(sessionUser.Id)
+	if !exists {
+		http.Error(w, "Account no longer exists", http.StatusForbidden)
+		return
+	}
+	expected := r.Header.Get("X-Gokapi-User")
+	if (expected != "" && expected != strconv.Itoa(user.Id)) || (expected == "" && user.EncryptionMode != models.EncryptionInherit) {
+		http.Error(w, "Account changed; reload the page", http.StatusForbidden)
+		return
+	}
+	mode := r.Header.Get("X-Gokapi-E2EE")
+	encrypted := mode == "true"
+	if mode == "" && user.EncryptionMode == models.EncryptionInherit {
+		encrypted = encryption.UserEncryptionLevel(user, configuration.Get().Encryption.Level) == encryption.EndToEndEncryption
+	}
+	if (mode != "" && mode != "true" && mode != "false") || !encryption.UserUploadAllowed(user, configuration.Get().Encryption.Level, encrypted) {
+		http.Error(w, "Upload conflicts with the account encryption policy", http.StatusForbidden)
+		return
+	}
 	maxUpload := int64(configuration.Get().MaxFileSizeMB) * 1024 * 1024
 	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
 	if r.ContentLength > maxUpload {
@@ -1158,7 +1200,7 @@ func uploadChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxUpload)
-	_, err := fileupload.ProcessNewChunk(w, r, false, "", maxUpload)
+	_, err = fileupload.ProcessNewChunk(w, r, false, "", maxUpload, fileupload.ChunkScope{UserID: user.Id, Encrypted: encrypted})
 	responseError(w, err)
 }
 
