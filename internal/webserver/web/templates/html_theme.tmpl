@@ -1,0 +1,5 @@
+{{define "theme_header"}}
+<meta name="theme-color" content="{{(currentTheme).BackgroundColor}}">
+<link href="./theme.css" rel="stylesheet">
+{{with customStaticSettings}}{{if .UseCustomCss}}<link href="./custom/custom.v{{.Version}}.css" rel="stylesheet">{{end}}{{end}}
+{{end}}

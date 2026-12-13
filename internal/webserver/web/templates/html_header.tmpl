@@ -1,5 +1,5 @@
 {{define "header"}}<!doctype html>
-<html lang="en" class="h-100">
+<html lang="en" class="h-100"{{if (currentTheme).Custom}} data-gokapi-theme="custom"{{end}}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,9 +35,7 @@
 			float: right;
 		}
 	</style>
-    {{ if .CustomContent.UseCustomCss }}
-	<link  href="./custom/custom.v{{.CustomContent.Version}}.css" rel="stylesheet">
-    {{ end }}
+
 {{ else }}
    {{ if .IsDownloadView }}
        {{ if .IsPasswordView }}
@@ -59,11 +57,10 @@
    {{ else }}
          <title>{{.PublicName}}</title>
    {{end }}
-    {{ if .CustomContent.UseCustomCss }}
-         <link  href="./custom/custom.v{{.CustomContent.Version}}.css" rel="stylesheet">
-    {{ end }}
+
          <script src="./js/min/end2end_download.min.{{ template "version_number"}}.js"></script>
 {{end}}
+    {{template "theme_header"}}
   </head>
   <body class="d-flex h-100 text-center text-white bg-dark">
 {{ if .IsAdminView }}
@@ -93,6 +90,7 @@
             <a class="nav-link {{ if eq .ActiveView 1 }}active{{ end }}" href="./logs">Status</a>
             {{ end }}
             {{ if .IsInternalAuth }}<a class="nav-link" href="./account/security">Security</a>{{ end }}
+            {{if and .ActiveUser.IsSuperAdmin .IsUserTabAvailable}}<a class="nav-link {{if eq .ActiveView 5}}active{{end}}" href="./appearance">Appearance</a>{{end}}
             {{ if .IsLogoutAvailable }}<a class="nav-link" href="#" onclick="doLogout()">Logout</a>{{ end }}
           </nav>
         </div>

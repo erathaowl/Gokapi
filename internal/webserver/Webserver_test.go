@@ -47,6 +47,8 @@ func TestEmbedFs(t *testing.T) {
 	funcMap := template.FuncMap{
 		"newAdminButtonContext": newAdminButtonContext,
 		"forkVersion":           gokapi.ForkVersion,
+		"currentTheme":          currentTheme,
+		"customStaticSettings":  func() customStatic { return customStaticInfo },
 	}
 	templates, err := template.New("").Funcs(funcMap).ParseFS(templateFolderEmbedded, "web/templates/*.tmpl")
 	if err != nil {
