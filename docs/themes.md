@@ -32,3 +32,5 @@ Theme settings and image files are independent of the database, user credentials
 ## Tests
 
 The existing CI runs theme persistence, validation, authorization and HTTP tests, the theme race tests and responsive browser tests using Chromium and WebKit. Browser tests include preview, save, cancel, custom backgrounds, reset and prefixed routes.
+
+Custom template overrides in a local `templates/` directory should be updated to include the new theme header and Appearance page, or removed to use the embedded templates.

@@ -96,6 +96,14 @@ func (s Settings) AccentText() string {
 	return "#ffffff"
 }
 
+// Mix hover backgrounds away from the button text color to preserve contrast.
+func (s Settings) AccentHoverMix() string {
+	if s.AccentText() == "#000000" {
+		return "#ffffff"
+	}
+	return "#000000"
+}
+
 func (s Settings) AccentLink() string {
 	a, b := Luminance(s.AccentColor), Luminance(s.SurfaceColor)
 	if (math.Max(a,b)+0.05)/(math.Min(a,b)+0.05) >= 4.5 {
@@ -226,8 +234,11 @@ func (s *Store) Save(next Settings, upload []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old := s.active.BackgroundImage
-	if IsCustomImage(next.BackgroundImage) && len(imageData) == 0 && next.BackgroundImage != old {
-		return fmt.Errorf("%w: unknown custom background", ErrInvalid)
+	if IsCustomImage(next.BackgroundImage) && len(imageData) == 0 {
+		info, err := os.Lstat(s.imagePath(next.BackgroundImage))
+		if next.BackgroundImage != old || err != nil || !info.Mode().IsRegular() {
+			return fmt.Errorf("%w: unknown or missing custom background", ErrInvalid)
+		}
 	}
 	created := false
 	if len(imageData) > 0 {

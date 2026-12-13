@@ -66,8 +66,8 @@ func serveThemeCSS(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
-	fmt.Fprintf(w, ":root { --gokapi-background: %s; --gokapi-surface: %s; --gokapi-accent: %s; --gokapi-accent-text: %s; --gokapi-accent-link: %s; --gokapi-background-image: %s; --gokapi-background-size: %s; --gokapi-background-position: %s; --gokapi-overlay: %d%%; }\n",
-		s.BackgroundColor, s.SurfaceColor, s.AccentColor, s.AccentText(), s.AccentLink(), background, s.BackgroundSize, s.BackgroundPosition, s.BackgroundOverlay)
+	fmt.Fprintf(w, ":root { --gokapi-background: %s; --gokapi-surface: %s; --gokapi-accent: %s; --gokapi-accent-text: %s; --gokapi-accent-hover-mix: %s; --gokapi-accent-link: %s; --gokapi-background-image: %s; --gokapi-background-size: %s; --gokapi-background-position: %s; --gokapi-overlay: %d%%; }\n",
+		s.BackgroundColor, s.SurfaceColor, s.AccentColor, s.AccentText(), s.AccentHoverMix(), s.AccentLink(), background, s.BackgroundSize, s.BackgroundPosition, s.BackgroundOverlay)
 	_, _ = w.Write(rules)
 }
 

@@ -91,9 +91,9 @@ func TestThemeEndpoints(t *testing.T) {
 	for _, p:=range theme.Presets(){
 		if w:=get("/theme/background/"+p.Preset);w.Code!=200 || !strings.HasPrefix(w.Header().Get("Content-Type"),"image/"){t.Fatal(p.Preset,w.Code)}
 	}
-	var image bytes.Buffer
-	if err:=png.Encode(&image,imagepkg());err!=nil {t.Fatal(err)}
-	if w:=post("save","upload",image.Bytes(),true,"#14251d");w.Code!=303{t.Fatal("upload",w.Code,w.Body.String())}
+	var imageData bytes.Buffer
+	if err:=png.Encode(&imageData,image.NewRGBA(image.Rect(0,0,2,2)));err!=nil {t.Fatal(err)}
+	if w:=post("save","upload",imageData.Bytes(),true,"#14251d");w.Code!=303{t.Fatal("upload",w.Code,w.Body.String())}
 	id:=currentTheme().BackgroundImage
 	if !theme.IsCustomImage(id){t.Fatal(id)}
 	if w:=get("/theme/background/"+id);w.Code!=200||w.Header().Get("Content-Type")!="image/jpeg"||!strings.Contains(w.Header().Get("Cache-Control"),"immutable"){t.Fatal("custom image",w.Code)}
@@ -102,6 +102,3 @@ func TestThemeEndpoints(t *testing.T) {
 	if w:=get("/theme/background/"+id);w.Code!=404{t.Fatal("old background still served",w.Code)}
 }
 
-func imagepkg() image.Image {
-	return image.NewRGBA(image.Rect(0,0,2,2))
-}

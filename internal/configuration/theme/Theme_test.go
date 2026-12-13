@@ -66,6 +66,10 @@ func TestThemeValidation(t *testing.T) {
 	for _, data := range [][]byte{nil,[]byte("<svg/>"),make([]byte,MaxUpload+1)} {
 		if _,_,err := PrepareImage(data); !errors.Is(err,ErrInvalid) { t.Fatal(err) }
 	}
+	// Small compressed payloads must not bypass the decoded-pixel limit.
+	var oversized bytes.Buffer
+	if err := png.Encode(&oversized, image.NewGray(image.Rect(0,0,4000,3001))); err != nil { t.Fatal(err) }
+	if _,_,err := PrepareImage(oversized.Bytes()); !errors.Is(err,ErrInvalid) { t.Fatal("decoded pixel limit",err) }
 	next := Default()
 	next.BackgroundImage = "custom-"+string(bytes.Repeat([]byte("a"),64))
 	if err := store.Save(next,nil); !errors.Is(err,ErrInvalid) { t.Fatal(err) }

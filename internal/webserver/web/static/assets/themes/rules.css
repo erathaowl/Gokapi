@@ -1,5 +1,5 @@
 /* Overrides are opt-in: the original Default preset retains the upstream styling. */
-:where(html[data-gokapi-theme]) body.bg-dark,
+:where(html[data-gokapi-theme] body).bg-dark,
 .theme-preview {
     background-color: var(--gokapi-background) !important;
     background-image: linear-gradient(rgb(0 0 0 / var(--gokapi-overlay)), rgb(0 0 0 / var(--gokapi-overlay))), var(--gokapi-background-image);
@@ -7,20 +7,24 @@
     background-position: center, var(--gokapi-background-position);
     background-repeat: no-repeat;
 }
-:where(html[data-gokapi-theme]) body.bg-dark {
+:where(html[data-gokapi-theme] body).bg-dark {
     background-attachment: fixed;
 }
 @media (max-width: 767px) {
-    :where(html[data-gokapi-theme]) body.bg-dark { background-attachment: scroll; }
+    :where(html[data-gokapi-theme] body).bg-dark { background-attachment: scroll; }
 }
 :where(html[data-gokapi-theme]) .card,
 :where(html[data-gokapi-theme]) .card-body,
-:where(html[data-gokapi-theme]) .card.bg-dark,
 :where(html[data-gokapi-theme]) .modal-content,
 :where(html[data-gokapi-theme]) .gokapi-dialog,
 :where(html[data-gokapi-theme]) .upload-box,
 :where(html[data-gokapi-theme]) .upload-option-card,
-:where(html[data-gokapi-theme]) .stat-card,
+:where(html[data-gokapi-theme]) .stat-card {
+    background-color: var(--gokapi-surface);
+    color: #fff;
+}
+:where(html[data-gokapi-theme] .card).bg-dark,
+:where(html[data-gokapi-theme] .modal-content).bg-dark,
 :where(html[data-gokapi-theme]) .dark-list-item {
     background-color: var(--gokapi-surface) !important;
     color: #fff;
@@ -40,7 +44,7 @@
 :where(html[data-gokapi-theme]) .upload-box.highlight,
 :where(html[data-gokapi-theme]) .upload-box.dz-drag-hover {
     border-color: var(--gokapi-accent);
-    background-color: color-mix(in srgb, var(--gokapi-surface), var(--gokapi-accent) 8%) !important;
+    background-color: color-mix(in srgb, var(--gokapi-surface), var(--gokapi-accent) 8%);
 }
 :where(html[data-gokapi-theme]) .btn-primary,
 :where(html[data-gokapi-theme]) .btn-upload-custom:not(:disabled) {
@@ -48,7 +52,7 @@
     --bs-btn-bg: var(--gokapi-accent);
     --bs-btn-border-color: var(--gokapi-accent);
     --bs-btn-hover-color: var(--gokapi-accent-text);
-    --bs-btn-hover-bg: color-mix(in srgb, var(--gokapi-accent), var(--gokapi-accent-text) 10%);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--gokapi-accent), var(--gokapi-accent-hover-mix) 10%);
     --bs-btn-hover-border-color: var(--bs-btn-hover-bg);
     --bs-btn-active-color: var(--gokapi-accent-text);
     --bs-btn-active-bg: var(--bs-btn-hover-bg);

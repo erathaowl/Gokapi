@@ -32,7 +32,9 @@
         prop("surface", surface);
         prop("accent", accent);
         const lum = luminance(accent);
-        prop("accent-text", contrast(lum, 0) > contrast(lum, 1) ? "#000000" : "#ffffff");
+        const darkText = contrast(lum, 0) > contrast(lum, 1);
+        prop("accent-text", darkText ? "#000000" : "#ffffff");
+        prop("accent-hover-mix", darkText ? "#ffffff" : "#000000");
         prop("accent-link", contrast(lum, luminance(surface)) >= 4.5 ? accent : "#ffffff");
         prop("overlay", (image.value === "none" ? "0" : overlay) + "%");
         prop("background-size", size);
