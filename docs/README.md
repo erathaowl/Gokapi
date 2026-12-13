@@ -10,7 +10,7 @@ Start with the [fork guide](fork.md) for the complete extension reference and [u
 - [Instance appearance and background images](themes.md)
 - [Release automation, tags, development and tests](custom-release-automation.md)
 
-The GitHub Wiki is a separate Git repository. The [Publish fork wiki](../.github/workflows/publish-wiki.yml) workflow publishes the curated guides on master documentation changes and manual dispatch, preserving unrelated existing pages. Its only managed pages are the Fork-* pages listed in the workflow and a delimited navigation block in Home.
+The GitHub Wiki is a separate Git repository. The [Publish fork wiki](../.github/workflows/publish-wiki.yml) workflow validates link conversion, page count, preservation of unmanaged content and idempotence on documentation pull requests, then publishes the curated guides on master documentation changes and manual dispatch, preserving unrelated existing pages. Its only managed pages are the Fork-* pages listed in the workflow and a delimited navigation block in Home.
 
 If the workflow cannot clone the wiki, initialize it by saving an initial Home page in the GitHub Wiki tab. If GitHub does not grant the repository workflow token access to the wiki, use the following local procedure with your existing authenticated Git client. No credentials should be committed to the repository.
 

@@ -17,7 +17,7 @@ environment:
 
 Use non-negative integers; negative values fall back to the built-in defaults. Recreate/restart the process after changing its environment. Values are not written to config.json. The upload UI uses server defaults unless the browser has saved previous choices; explicit upload values take precedence. Clear that site's stored upload preferences or set the values manually if the UI retains an old choice. Public upload requests retain their own expiry and file-count rules.
 
-Regular uploads to `POST /api/files/add` use the corresponding multipart form fields. Chunk completion at `POST /api/chunk/complete` uses headers `allowedDownloads` and `expiryDays`. Omitting those inputs selects the configured server defaults; explicitly passing 0 selects unlimited. Other API operations (e.g. editing or duplicating existing shares) retain their existing semantics. See [OpenAPI](../openapi.json).
+Regular uploads to `POST /api/files/add` use the corresponding multipart form fields. Chunk completion at `POST /api/chunk/complete` uses headers `allowedDownloads` and `expiryDays`. Omitting those inputs selects the configured server defaults; explicitly passing 0 selects unlimited. For chunk completion, expiryDays above 100000 also selects unlimited expiry, as in the inherited API behavior. Other API operations (e.g. editing or duplicating existing shares) retain their existing semantics. See [OpenAPI](../openapi.json).
 
 ```bash
 # Explicit values override server defaults.

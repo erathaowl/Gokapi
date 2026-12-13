@@ -5,18 +5,47 @@ on:
     paths:
       - 'docs/**'
       - '.github/workflows/publish-wiki.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/publish-wiki.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: publish-fork-wiki
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate wiki rendering and preservation
+        run: |
+          set -euo pipefail
+          wiki="$RUNNER_TEMP/wiki-test"
+          git init "$wiki"
+          printf '# Existing wiki home\n\nExisting content.\n' > "$wiki/Home.md"
+          printf 'Unmanaged page.\n' > "$wiki/Existing.md"
+          python3 docs/publish_wiki.py "$wiki"
+          test "$(find "$wiki" -maxdepth 1 -name 'Fork-*.md' | wc -l)" -eq 8
+          grep -Fxq 'Existing content.' "$wiki/Home.md"
+          grep -Fxq 'Unmanaged page.' "$wiki/Existing.md"
+          grep -Fq 'https://github.com/erathaowl/Gokapi/wiki/Fork-Themes' "$wiki/Fork-Guide.md"
+          git -C "$wiki" add -A
+          python3 docs/publish_wiki.py "$wiki"
+          git -C "$wiki" diff --exit-code
   publish:
+    needs: validate
     if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
