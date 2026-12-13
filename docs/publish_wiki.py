@@ -30,6 +30,8 @@ def convert_link(match):
         return "](" + REPO + "/wiki/" + PAGES[path] + suffix + ")"
     source = (DOCS / path).resolve()
     relative = source.relative_to(DOCS.parent)
+    if not source.is_file():
+        raise ValueError(f"Broken documentation link: {target}")
     return "](" + REPO + "/blob/master/" + quote(relative.as_posix(), safe="/") + suffix + ")"
 
 

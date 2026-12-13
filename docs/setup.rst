@@ -249,14 +249,19 @@ Disabled / Access Restriction
 This disables all of Gokapi's internal authentication except for API calls. The following paths **must** be protected by your reverse proxy:
 
 - ``/account/security``
+- ``/account/security/passkey/delete``
+- ``/account/security/passkey/register/begin``
+- ``/account/security/passkey/register/finish``
+- ``/account/security/passkey/rename``
+- ``/account/security/passkey/reset``
 - ``/account/security/totp/confirm``
 - ``/account/security/totp/disable``
 - ``/account/security/totp/recovery/regenerate``
 - ``/account/security/totp/reset``
 - ``/account/security/totp/setup``
 - ``/admin``
-- ``/appearance``
 - ``/apiKeys``
+- ``/appearance``
 - ``/auth/token``
 - ``/changePassword``
 - ``/downloadPresigned``

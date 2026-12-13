@@ -40,8 +40,10 @@ Browser tests use the pinned Playwright version from the workflows:
 ```bash
 npm install --prefix /tmp/gokapi-browser --no-save --ignore-scripts playwright@1.56.1
 /tmp/gokapi-browser/node_modules/.bin/playwright install chromium webkit --with-deps
-NODE_PATH=/tmp/gokapi-browser/node_modules go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^(TestPasskeyBrowser|TestPerUserEncryptionBrowser|TestThemeBrowser)
+NODE_PATH=/tmp/gokapi-browser/node_modules go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^(TestPasskeyBrowser|TestPerUserEncryptionBrowser|TestThemeBrowser)$'
+```
 
+For a local native build, use the Go version in go.mod and run `go generate ./...` then `go build -o gokapi ./cmd/gokapi`. The custom Dockerfile expects precompiled Linux binaries at `bin/gokapi-amd64` and `bin/gokapi-arm64` for their target architectures; follow the workflow's build flags and Buildx configuration rather than using an upstream image build.
 
 ## Authentication and permissions
 
@@ -50,39 +52,6 @@ The built-in GITHUB_TOKEN needs contents: write and packages: write. Docker Hub 
 ## Security and historical images
 
 The web footer uses the fork version embedded from FORK_VERSION at compile time. Upstream API and CLI version metadata remain independent. Do not deploy older fork images, upstream-only images, or historical branch tags against a database with enrolled TOTP/passkeys or explicit per-user encryption policies. Older binaries may ignore the fork's MFA data or fail to enforce per-user encryption. The build workflow no longer pulls an upstream release and reapplies a subset of custom patches. This keeps future production images tied to the complete tested fork. See [TOTP operation and recovery](totp.md).
-
-## Nightly synchronization with upstream master
-
-The separate [sync-upstream.yml](../.github/workflows/sync-upstream.yml) workflow runs every day at 02:43 UTC, before the fork master build at 03:17 UTC.
-
-- It fetches `Forceu/Gokapi:master` and checks whether its commits are already included in the fork's `master`.
-- When updates exist, it attempts a regular Git merge, preserving commit history.
-- `README.md`, `FORK_VERSION` and the entire `.github/workflows/` directory always remain exactly as they were in the fork. This also excludes new upstream workflows instead of importing or enabling them.
-- Conflicts in these protected files are resolved by keeping the fork's version. Any other merge conflict stops synchronization without pushing.
-- Whitespace warnings inherited from upstream are reported without failing the merge; Go test failures and actual merge conflicts remain blocking.
-- A successful merge runs `go generate ./...` and `go test ./... -parallel 8 -count=1 -tags=test,noaws` before writing to `master`.
-- It pushes only when merging and testing succeed. GitHub Actions uses the built-in `GITHUB_TOKEN` with `contents: write`.
-- A failed run attempts to open a GitHub issue with a link to its logs.
-
-The synchronization workflow also supports a manual `workflow_dispatch` with `dry_run=true` by default. A dry run checks the merge and tests but does not push.
-
-Note: GitHub Actions pushes performed with the built-in `GITHUB_TOKEN` do not normally trigger new `push` workflows. The separate scheduled fork master build reads the synchronized master and publishes the moving production tags after testing. If synchronization finishes after the build begins, the next scheduled or manual build picks up those commits.
-
-Repository branch protection or Actions workflow permissions may block direct pushes. If so, update the repository permissions or use a pull-request-based sync policy.
-
-```
-
-For a local native build, use the Go version in go.mod and run `go generate ./...` then `go build -o gokapi ./cmd/gokapi`. The custom Dockerfile expects precompiled Linux binaries at `bin/gokapi-amd64` and `bin/gokapi-arm64` for their target architectures; follow the workflow's build flags and Buildx configuration rather than using an upstream image build.
-
-
-
-## Authentication and permissions
-
-The built-in GITHUB_TOKEN needs contents: write and packages: write. Docker Hub credentials are not required. Make the GHCR package public for unauthenticated pulls.
-
-## Security and historical images
-
-The web footer uses the fork version embedded from FORK_VERSION at compile time. Upstream API and CLI version metadata remain independent. Do not deploy older fork images, upstream-only images, or historical branch tags against a database with enrolled TOTP accounts. Older binaries ignore the fork's MFA data. The build workflow no longer pulls an upstream release and reapplies a subset of custom patches. This keeps future production images tied to the complete tested fork. See [TOTP operation and recovery](totp.md).
 
 ## Nightly synchronization with upstream master
 

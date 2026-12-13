@@ -106,7 +106,7 @@ The fork serves both `/` and `/index` through the landing redirect handler. `/in
 
 ```bash
 curl -I https://files.example.org/
-docker compose exec gokapi cat /app/config/config.json | jq '{PublicName, RedirectUrl, ServerUrl}'
+docker compose exec -T gokapi cat /app/config/config.json | jq '{PublicName, RedirectUrl, ServerUrl}'
 docker compose restart gokapi
 ```
 
