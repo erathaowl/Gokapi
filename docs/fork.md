@@ -1,5 +1,7 @@
 # Gokapi fork documentation
 
+**English** | [Italiano](fork-it.md)
+
 This guide covers all fork-specific features through release [v2.8.0](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.0). The upstream base is [Forceu/Gokapi at 88827deda9637ea1bc0706bf18f8d22343814fce](https://github.com/Forceu/Gokapi/commit/88827deda9637ea1bc0706bf18f8d22343814fce) (application version 2.2.5-dev). For common features such as initial setup, file sharing, storage, users, roles and REST API, consult the [upstream documentation](https://gokapi.readthedocs.io/en/stable/) together with these fork-specific guides.
 
 ## Guides
@@ -11,6 +13,8 @@ This guide covers all fork-specific features through release [v2.8.0](https://gi
 - [Native WebAuthn passkeys](passkeys.md)
 - [Instance appearance and background images](themes.md)
 - [Release automation, tags, development and tests](custom-release-automation.md)
+
+- [Documentation maintenance](README.md)
 
 ## Feature comparison
 

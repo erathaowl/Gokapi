@@ -1,5 +1,7 @@
 # Per-user encryption policies
 
+**English** | [Italiano](encryption-policy-it.md)
+
 Since fork 2.7.0, a single instance can host plaintext and strict end-to-end encrypted accounts together.
 
 ## Global encryption and account policies

@@ -1,5 +1,7 @@
 # Gokapi — custom fork
 
+**English** | [Italiano](README-it.md)
+
 [![Custom image build](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml/badge.svg)](https://github.com/erathaowl/Gokapi/actions/workflows/custom-release.yml)
 [![Latest release](https://img.shields.io/github/v/release/erathaowl/Gokapi)](https://github.com/erathaowl/Gokapi/releases)
 [![GitHub Container Registry](https://img.shields.io/badge/GHCR-gokapi-blue)](https://github.com/erathaowl/Gokapi/pkgs/container/gokapi)
@@ -102,7 +104,7 @@ The images support Linux AMD64 and ARM64. Existing `vX.Y.Z-fork` tags are preser
 
 ## Documentation
 
-Read the [fork documentation index](docs/fork.md) or the [GitHub Wiki](https://github.com/erathaowl/Gokapi/wiki).
+Read the [fork documentation index](docs/fork.md) or the [GitHub Wiki](https://github.com/erathaowl/Gokapi/wiki). Italian: [documentation index](docs/fork-it.md) · [Wiki in italiano](https://github.com/erathaowl/Gokapi/wiki/Fork-Guide-it).
 
 - [Deployment, configuration, migration and backup](docs/fork-deployment.md)
 - [Upload defaults, clipboard uploads and file previews](docs/uploads.md)
