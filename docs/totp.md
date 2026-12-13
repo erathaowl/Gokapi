@@ -49,3 +49,7 @@ Use HTTPS at the public reverse proxy and configure Gokapi's Server URL to match
 The pending challenges and rate limiters use process-local state, consistent with Gokapi's existing authentication architecture. Operate a single serving process; a server restart invalidates pending challenges. SQLite/Redis MFA verification is atomic even when competing requests arrive.
 
 Do not roll back to an old Gokapi binary or image without TOTP while accounts are enrolled. Such binaries ignore the independent MFA records and can permit password-only access. Use tested fork release tags at or after 2.4.0 and preserve the persistent key.
+
+## Configuration reference
+
+TOTP is enrolled per account; there is no separate environment variable to globally enable enrollment or set its algorithm. Internal authentication and an HTTPS public ServerUrl are required. Algorithm, digit count, interval, skew, recovery-code count and pending-challenge lifetime are fixed by the implementation as described above. Keep the persistent config directory writable when creating totp.key, and ensure the serving process can read it thereafter. Account-security changes use the existing protected session and CSRF mechanism. See [deployment and backups](fork-deployment.md).

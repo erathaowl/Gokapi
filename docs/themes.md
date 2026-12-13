@@ -1,6 +1,6 @@
 # Instance appearance
 
-The **Appearance** page is available only to the Super Admin when application authentication is enabled. Choose Default, Midnight Blue, Forest, Burgundy or Graphite; each includes a coordinated local background. Override page, surface and accent colors, choose a different background or no image, and set the image size, position and overlay. The editor previews changes locally before Save. Cancel discards unsaved changes; Reset defaults restores the original Gokapi appearance. Changes apply on subsequent page loads without restarting or logging users out.
+The **Appearance** page is available only to the Super Admin when application authentication is enabled. Choose Default, Midnight Blue, Forest, Burgundy or Graphite; each includes a coordinated local background. Default preserves the original Gokapi background and styling. Override page, surface and accent colors, choose a different background or no image, and set the image size, position and overlay. The editor previews changes locally before Save. Cancel discards unsaved changes; Reset defaults restores the original Gokapi appearance. Changes apply on subsequent page loads without restarting or logging users out.
 
 ## Persistence and manual configuration
 
@@ -21,7 +21,32 @@ Example `theme.json`:
 }
 ```
 
-Manual changes are read on startup. Preset IDs: `default`, `midnight`, `forest`, `burgundy`, `graphite`. The background can be any preset ID or `none`. For a custom background, use the editor rather than editing the generated content hash. Colors use six-digit RGB hex notation. Background and surface must have at least 4.5:1 contrast with white text; the accent button text color is selected automatically. Size is `cover` or `contain`, position is `center`, `top` or `bottom`, and overlay is an integer percentage between 0 and 100.
+Manual changes are read on startup. Supply the complete settings object when editing manually; missing or invalid fields can cause fallback to Default. Preset IDs: `default`, `midnight`, `forest`, `burgundy`, `graphite`. The background can be any preset ID or `none`. For a custom background, use the editor rather than editing the generated content hash. Colors use six-digit RGB hex notation. Background and surface must have at least 4.5:1 contrast with white text; the accent button text color is selected automatically. Size is `cover` or `contain`, position is `center`, `top` or `bottom`, and overlay is an integer percentage between 0 and 100.
+
+## Preset reference
+
+| Preset ID | Background | Surface | Accent | Image | Overlay |
+| --- | --- | --- | --- | --- | --- |
+| default | #212529 | #212529 | #0d6efd | default (original JPG) | 0% |
+| midnight | #101c30 | #1d304b | #60a5fa | midnight | 20% |
+| forest | #14251d | #203b2d | #4ade80 | forest | 20% |
+| burgundy | #29171f | #402630 | #e879a0 | burgundy | 20% |
+| graphite | #141414 | #262626 | #b0b0b0 | graphite | 20% |
+
+All preset defaults use cover and center. Selecting a preset in the editor loads its coordinated values; each can be overridden.
+
+| JSON field | Accepted values |
+| --- | --- |
+| Preset | default, midnight, forest, burgundy, graphite |
+| BackgroundColor | #RRGGBB, minimum 4.5:1 white-text contrast |
+| SurfaceColor | #RRGGBB, minimum 4.5:1 white-text contrast |
+| AccentColor | #RRGGBB, black/white button text chosen for contrast |
+| BackgroundImage | Built-in preset ID, none, or the generated custom- followed by 64 lowercase hex characters |
+| BackgroundSize | cover, contain |
+| BackgroundPosition | center, top, bottom |
+| BackgroundOverlay | Integer 0–100; ignored for solid backgrounds |
+
+Theme configuration is per instance, not per user. The editor is available only when application authentication is enabled and the actor is Super Admin. The public `/theme.css` and `/theme/background/{id}` routes are intentionally available before login; `GET/POST /appearance` is protected. The browser preview is local and Save persists settings; Cancel discards them. Mobile theme-color metadata can tint compatible browsers. Backgrounds should not contain private information.
 
 ## Images and security
 

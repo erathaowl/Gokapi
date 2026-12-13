@@ -255,6 +255,7 @@ This disables all of Gokapi's internal authentication except for API calls. The 
 - ``/account/security/totp/reset``
 - ``/account/security/totp/setup``
 - ``/admin``
+- ``/appearance``
 - ``/apiKeys``
 - ``/auth/token``
 - ``/changePassword``
@@ -456,3 +457,8 @@ encrypted files; explicit user policies and keys are preserved.
 The SQLite database schema is upgraded to version 17 and Redis to version 9.
 Downgrading requires restoring the matching pre-upgrade backup. No manual
 database edits or data re-encryption are required for an upgrade.
+
+Fork-specific setup and recovery
+--------------------------------
+
+New installations default the Index redirection URL to ``./login``; an existing configured redirect is retained on upgrade. Native MFA requires internal authentication and a browser-facing HTTPS Server URL. Native passkeys additionally require a hostname. Protect the backend with a trusted reverse proxy. See the `fork deployment and configuration guide <https://github.com/erathaowl/Gokapi/blob/master/docs/fork-deployment.md>`_ for Docker Compose, persistent MFA/theme files, backup and rollback precautions.

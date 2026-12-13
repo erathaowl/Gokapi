@@ -32,3 +32,15 @@ docker compose up -d gokapi
 The command removes the target account's passkeys and revokes sessions and temporary API tokens. Password and TOTP remain unchanged. Back up the database and configuration directory together (including `totp.key` for enrolled TOTP accounts). Private passkey keys stay on authenticators. Public credentials, counters and user handles share the fork-specific atomic authentication record in SQLite or Redis; database migration preserves them.
 
 Challenges expire after five minutes, are browser-bound and single-use. The current design assumes a single serving process. Server restart discards pending challenges. Older fork images do not enforce passkey-related session state and may overwrite new credential fields: do not downgrade after enrollment without a tested backup/restore procedure.
+
+## Configuration and troubleshooting
+
+| Setting | Default | Requirements |
+| --- | --- | --- |
+| GOKAPI_PASSKEY_ENABLED | true | Set false in the process environment to disable passkey sign-in; recreate/restart the service after changing it. |
+| Authentication.Method | Selected at setup | Internal authentication only |
+| ServerUrl | Public URL selected at setup | HTTPS with a hostname (not an IP address), no trailing-dot hostname, credentials, query or fragment |
+
+Use a trusted HTTPS certificate and the exact public URL. A missing passkey button can indicate an unsupported browser, disabled feature, invalid URL or non-internal authentication. The RP ID is the hostname; changing only PublicName does not change it. After a successful passkey management action, the browser navigates to the canonical Account Security page. Upgrade to 2.7.2 or newer and reload if stale cached scripts still produce Method Not Allowed after TOTP confirmation.
+
+For broader operational guidance see [deployment](fork-deployment.md) and [TOTP](totp.md).

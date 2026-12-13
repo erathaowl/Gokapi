@@ -21,6 +21,11 @@ Key features:
 * **Easy customisation** — change the look with plain CSS and JavaScript, no recompilation needed
 
 
+Fork documentation
+==================
+
+This repository includes additional features maintained by the fork. The `fork guide <https://github.com/erathaowl/Gokapi/blob/master/docs/fork.md>`_ documents the differences, configuration, upload defaults and previews, clipboard, native MFA, per-user encryption, appearance, migration and release automation. The upstream documentation covers the shared core functionality.
+
 Contents
 ========
 
