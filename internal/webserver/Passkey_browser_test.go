@@ -35,6 +35,8 @@ func TestPasskeyBrowser(t *testing.T) {
 	mux.HandleFunc("/login/passkey/begin",beginPasskeyLogin)
 	mux.HandleFunc("/login/passkey/finish",finishPasskeyLogin)
 	mux.HandleFunc("/account/security",requireLogin(showAccountSecurity,true,false))
+	mux.HandleFunc("/account/security/totp/setup",requireLogin(changeTotpSettings,true,false))
+	mux.HandleFunc("/account/security/totp/confirm",requireLogin(changeTotpSettings,true,false))
 	mux.HandleFunc("/account/security/passkey/register/begin",requireLogin(beginPasskeyRegistration,false,false))
 	mux.HandleFunc("/account/security/passkey/register/finish",requireLogin(finishPasskeyRegistration,false,false))
 	mux.HandleFunc("/account/security/passkey/rename",requireLogin(changePasskeys,false,false))

@@ -1,5 +1,17 @@
 const {chromium} = require("playwright");
 const assert = require("node:assert/strict");
+const {createHmac} = require("node:crypto");
+
+function totpCode(secret) {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    const bits = [...secret].map(c => alphabet.indexOf(c).toString(2).padStart(5, "0")).join("");
+    const key = Buffer.from(bits.match(/.{8}/g).map(byte => parseInt(byte, 2)));
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+    const hash = createHmac("sha1", key).update(counter).digest();
+    const offset = hash[hash.length - 1] & 15;
+    return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, "0");
+}
 
 async function main() {
     const [origin, username, password] = process.argv.slice(2);
@@ -65,6 +77,39 @@ async function main() {
         await remove.getByRole("button",{name:"Remove passkey"}).click();
         await page.getByText("No passkeys registered.",{exact:true}).waitFor();
         console.log("Chromium virtual authenticator enrollment, passwordless login, rename and removal passed");
+
+        // TOTP confirmation renders the security page at a POST-only URL.
+        const setup = page.locator('form[action="./account/security/totp/setup"]');
+        await setup.locator('input[name="password"]').fill(password);
+        await setup.getByRole("button", {name:"Enable TOTP"}).click();
+        const secret = (await page.locator("p").filter({hasText:"Manual secret:"}).locator("code").innerText()).trim();
+        await page.locator("#confirm-code").fill(totpCode(secret));
+        await Promise.all([
+            page.waitForURL(origin+"/account/security/totp/confirm"),
+            page.getByRole("button", {name:"Confirm and enable"}).click()
+        ]);
+        const recoveryCodes = (await page.locator("#recovery-codes").innerText()).trim().split(/\s+/);
+        assert.equal(recoveryCodes.length, 10);
+        assert.equal(page.url(), origin+"/account/security/totp/confirm");
+
+        await page.locator("#passkey-add summary").click();
+        await register.locator('input[name="name"]').fill("TOTP enrollment passkey");
+        await register.locator('input[name="password"]').fill(password);
+        await register.locator('input[name="code"]').fill(recoveryCodes[0]);
+        await Promise.all([
+            page.waitForURL(origin+"/account/security"),
+            register.getByRole("button", {name:"Add passkey"}).click()
+        ]);
+        await page.getByText("TOTP enrollment passkey", {exact:true}).waitFor();
+        assert.equal(page.url(), origin+"/account/security");
+
+        await page.getByText("Remove", {exact:true}).click();
+        await remove.locator('input[name="password"]').fill(password);
+        await remove.locator('input[name="code"]').fill(recoveryCodes[1]);
+        page.once("dialog", dialog => dialog.accept());
+        await remove.getByRole("button", {name:"Remove passkey"}).click();
+        await page.getByText("No passkeys registered.", {exact:true}).waitFor();
+        console.log("Passkey enrollment from the TOTP confirmation page passed");
     } finally {
         await browser.close();
     }

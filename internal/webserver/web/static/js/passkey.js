@@ -151,7 +151,7 @@ function setupPasskeySettings() {
                 } else {
                     await passkeyPost(base + action, fields);
                 }
-                window.location.reload();
+                window.location.assign(new URL("./account/security", document.baseURI));
             } catch (error) {
                 status.textContent = passkeyMessage(error);
                 form.querySelectorAll('input[type="password"], input[name="code"]').forEach(input => input.value = "");
