@@ -34,7 +34,14 @@ jobs:
           printf '# Existing wiki home\n\nExisting content.\n' > "$wiki/Home.md"
           printf 'Unmanaged page.\n' > "$wiki/Existing.md"
           python3 docs/publish_wiki.py "$wiki"
-          test "$(find "$wiki" -maxdepth 1 -name 'Fork-*.md' | wc -l)" -eq 8
+          test "$(find "$wiki" -maxdepth 1 -name 'Fork-*.md' | wc -l)" -eq 18
+          test "$(find "$wiki" -maxdepth 1 -name 'Fork-*-it.md' | wc -l)" -eq 9
+          grep -Fxq '## Fork documentation' "$wiki/Home.md"
+          grep -Fxq '## Documentazione in italiano' "$wiki/Home.md"
+          grep -Fq 'https://github.com/erathaowl/Gokapi/wiki/Fork-Themes-it' "$wiki/Fork-Guide-it.md"
+          grep -Fq '[Italiano](https://github.com/erathaowl/Gokapi/wiki/Fork-Themes-it)' "$wiki/Fork-Themes.md"
+          grep -Fq '[English](https://github.com/erathaowl/Gokapi/wiki/Fork-Themes)' "$wiki/Fork-Themes-it.md"
+          python3 docs/validate_translations.py
           grep -Fxq 'Existing content.' "$wiki/Home.md"
           grep -Fxq 'Unmanaged page.' "$wiki/Existing.md"
           grep -Fq 'https://github.com/erathaowl/Gokapi/wiki/Fork-Themes' "$wiki/Fork-Guide.md"
@@ -53,14 +60,14 @@ jobs:
           persist-credentials: false
       - name: Publish curated documentation to the wiki
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -euo pipefail
           gh auth setup-git
           wiki="$RUNNER_TEMP/gokapi-wiki"
           if ! git clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$wiki"; then
-            echo "::error::Wiki clone failed. Initialize the wiki in GitHub and verify wiki access."
+            echo "::error::Wiki clone failed. Initialize Home in GitHub Wiki or verify wiki access (optional WIKI_TOKEN secret)."
             exit 1
           fi
           echo "Existing wiki pages:"

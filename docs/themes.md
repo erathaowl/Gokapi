@@ -1,5 +1,7 @@
 # Instance appearance
 
+**English** | [Italiano](themes-it.md)
+
 The **Appearance** page is available only to the Super Admin when application authentication is enabled. Choose Default, Midnight Blue, Forest, Burgundy or Graphite; each includes a coordinated local background. Default preserves the original Gokapi background and styling. Override page, surface and accent colors, choose a different background or no image, and set the image size, position and overlay. The editor previews changes locally before Save. Cancel discards unsaved changes; Reset defaults restores the original Gokapi appearance. Changes apply on subsequent page loads without restarting or logging users out.
 
 ## Persistence and manual configuration
