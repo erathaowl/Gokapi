@@ -1,0 +1,79 @@
+name: Publish fork wiki
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/publish-wiki.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/publish-wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-fork-wiki
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate wiki rendering and preservation
+        run: |
+          set -euo pipefail
+          wiki="$RUNNER_TEMP/wiki-test"
+          git init "$wiki"
+          printf '# Existing wiki home\n\nExisting content.\n' > "$wiki/Home.md"
+          printf 'Unmanaged page.\n' > "$wiki/Existing.md"
+          python3 docs/publish_wiki.py "$wiki"
+          test "$(find "$wiki" -maxdepth 1 -name 'Fork-*.md' | wc -l)" -eq 8
+          grep -Fxq 'Existing content.' "$wiki/Home.md"
+          grep -Fxq 'Unmanaged page.' "$wiki/Existing.md"
+          grep -Fq 'https://github.com/erathaowl/Gokapi/wiki/Fork-Themes' "$wiki/Fork-Guide.md"
+          git -C "$wiki" add -A
+          python3 docs/publish_wiki.py "$wiki"
+          git -C "$wiki" diff --exit-code
+  publish:
+    needs: validate
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish curated documentation to the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          wiki="$RUNNER_TEMP/gokapi-wiki"
+          if ! git clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$wiki"; then
+            echo "::error::Wiki clone failed. Initialize the wiki in GitHub and verify wiki access."
+            exit 1
+          fi
+          echo "Existing wiki pages:"
+          git -C "$wiki" ls-files '*.md'
+          python3 docs/publish_wiki.py "$wiki"
+          git -C "$wiki" config user.name "github-actions[bot]"
+          git -C "$wiki" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$wiki" add -- Home.md 'Fork-*.md'
+          git -C "$wiki" diff --cached --stat
+          if git -C "$wiki" diff --cached --quiet; then
+            echo "Wiki is already current."
+          else
+            git -C "$wiki" commit -m "Update fork documentation"
+            git -C "$wiki" push
+          fi
+          git -C "$wiki" rev-parse HEAD

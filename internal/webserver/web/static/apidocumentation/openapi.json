@@ -487,7 +487,7 @@
           {
             "name": "allowedDownloads",
             "in": "header",
-            "description": "How many downloads are allowed. Default of 1 will be used if empty. Unlimited if 0 is passed.",
+            "description": "How many downloads are allowed. If omitted, GOKAPI_DEFAULT_DOWNLOADS is used (default 1). Unlimited if 0 is passed.",
             "required": false,
             "schema": {
               "type": "integer"
@@ -496,7 +496,7 @@
           {
             "name": "expiryDays",
             "in": "header",
-            "description": "How many days the file will be stored. Default of 14 will be used if empty. Unlimited if 0 is passed.",
+            "description": "How many days the file will be stored. If omitted, GOKAPI_DEFAULT_EXPIRY_DAYS is used (default 14). Unlimited if 0 is passed.",
             "required": false,
             "schema": {
               "type": "integer"
@@ -2716,11 +2716,11 @@
           },
           "allowedDownloads": {
             "type": "integer",
-            "description": "How many downloads are allowed. Default of 1 will be used if empty. Unlimited if 0 is passed."
+            "description": "How many downloads are allowed. If omitted, GOKAPI_DEFAULT_DOWNLOADS is used (default 1). Unlimited if 0 is passed."
           },
           "expiryDays": {
             "type": "integer",
-            "description": "How many days the file will be stored. Default of 14 will be used if empty. Unlimited if 0 is passed."
+            "description": "How many days the file will be stored. If omitted, GOKAPI_DEFAULT_EXPIRY_DAYS is used (default 14). Unlimited if 0 is passed."
           },
           "password": {
             "type": "string",

@@ -42,7 +42,7 @@ The second button lets you share the regular URL easily. If you are accessing Go
 Downloading files
 ------------------
 
-The upload menu has a button which lets you download a file without increasing the download counter. You can also click on the file ID to go to the regular download page, which increases the counter.
+The upload menu has a button which lets you download a file without increasing the download counter. You can also click on the file ID to go to the regular download page. Downloading through that page increases the counter. The fork's Preview button retrieves the file once and counts as one download; saving already fetched preview bytes does not use another allowance. Text/Markdown previews are limited to 1 MiB and supported image/PDF/media previews to 128 MiB. Client-decrypted files are excluded. See the `upload and preview guide <https://github.com/erathaowl/Gokapi/blob/master/docs/uploads.md>`_.
 
 Editing files
 ---------------
@@ -67,7 +67,7 @@ The File Requests page allows you to create secure, invitation-only upload links
 Recipients can also use **Paste from clipboard** with the same browser limitations described above. Pasted content is queued with selected or dropped files and is sent only after clicking **Upload Files**. Existing size, count and expiry limits apply.
 
 .. warning::
-   If end-to-end encryption (Level 3) is enabled on your server, File Requests **bypass it**. Files uploaded through a File Request link are stored without end-to-end encryption. Standard server-side encryption (Levels 1 and 2) is still applied if configured.
+   For an inherited account on a global Level 3 server, File Requests retain legacy behavior and upload without end-to-end encryption. An explicit Level 3 - E2EE account cannot create or receive plaintext public file-request uploads. Existing requests are retained and can resume when the policy permits plaintext. Global server-side encryption (Levels 1 and 2) is still applied if configured.
 
 Dashboard
 ---------------------------
@@ -414,3 +414,8 @@ For API clients, `/info/config` reports the effective browser encryption flag,
 the configured `EncryptionMode` and `PlaintextUploadsAllowed`. Authorized
 administrators can update a policy through `/user/encryption` with headers
 `userid` and `encryptionMode` (`inherit`, `plain` or `e2ee`).
+
+Account security and appearance (fork)
+--------------------------------------
+
+For native TOTP and passkey enrollment and recovery, use the Security menu with internal HTTPS authentication. See the `TOTP guide <https://github.com/erathaowl/Gokapi/blob/master/docs/totp.md>`_ and `passkey guide <https://github.com/erathaowl/Gokapi/blob/master/docs/passkeys.md>`_. The Super Admin may customize the entire instance from Appearance. See the `theme reference <https://github.com/erathaowl/Gokapi/blob/master/docs/themes.md>`_. Detailed policy examples and API calls are in the `per-user encryption guide <https://github.com/erathaowl/Gokapi/blob/master/docs/encryption-policy.md>`_.

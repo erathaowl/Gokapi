@@ -140,6 +140,8 @@ Available environment variables
 +-------------------------------------+----------------------------------------------------------------------------------------------------------+-----------------+-----------------------------+
 | GOKAPI_MIN_LENGTH_PASSWORD          | Sets the minimum password length. Value must be 6 or greater                                             | No              | 8                           |
 +-------------------------------------+----------------------------------------------------------------------------------------------------------+-----------------+-----------------------------+
+| GOKAPI_PASSKEY_ENABLED              | Enables native passkeys for internal authentication on an HTTPS public URL                               | No              | true                        |
++-------------------------------------+----------------------------------------------------------------------------------------------------------+-----------------+-----------------------------+
 | GOKAPI_PORT                         | Sets the webserver port                                                                                  | Yes             | 53842                       |
 +-------------------------------------+----------------------------------------------------------------------------------------------------------+-----------------+-----------------------------+
 | GOKAPI_TRUSTED_PROXIES              | Sets a list of trusted proxies. If set, the webserver will trust the IP addresses sent                   | No              | 127.0.0.1                   |
@@ -588,7 +590,7 @@ Configuration Files
 ============================
 
 
-The configuration consists of up to two files in the configuration directory (default: ``config``). All files can be read-only, however ``config.json`` might need write access in some situations.
+The upstream main configuration is stored in the configuration directory (default: ``config``). This fork also uses ``totp.key`` for enrolled TOTP accounts, ``theme.json`` and ``theme-backgrounds/`` for optional instance appearance. Preserve these files together with the database and data storage. MFA key creation and saving themes require write access; ``config.json`` also needs write access in some situations. See the `fork deployment guide <https://github.com/erathaowl/Gokapi/blob/master/docs/fork-deployment.md>`_.
 
 cloudconfig.yml
 ------------------------
