@@ -993,3 +993,57 @@ func TestServeFilesAsZipSanitisation(t *testing.T) {
 	cd = w.Result().Header.Get("Content-Disposition")
 	test.IsEqualBool(t, strings.Contains(cd, "my-archive.zip"), true)
 }
+
+// A replacement must remain accessible when cleanup removes an expired
+// reference to its previous content. Use independent files on each iteration.
+func TestReplaceFileDuringCleanup(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		prefix := fmt.Sprintf("replace-cleanup-%d-", i)
+		original := models.File{
+			Id: prefix + "original", Name: "old.txt", SHA1: prefix + "old",
+			UnlimitedTime: true, UnlimitedDownloads: true,
+		}
+		source := models.File{
+			Id: prefix + "source", Name: "new.txt", SHA1: prefix + "new",
+			UnlimitedTime: true, UnlimitedDownloads: true,
+		}
+		expired := original
+		expired.Id = prefix + "expired"
+		expired.UnlimitedTime = false
+		expired.ExpireAt = 0
+
+		for _, file := range []models.File{original, source} {
+			if err := os.WriteFile(configuration.Get().DataDir+"/"+file.SHA1, []byte(file.Name), 0600); err != nil {
+				t.Fatal(err)
+			}
+			database.SaveMetaData(file)
+		}
+		database.SaveMetaData(expired)
+
+		start := make(chan struct{})
+		done := make(chan struct{}, 2)
+		for j := 0; j < 2; j++ {
+			go func() {
+				<-start
+				CleanUp(false)
+				done <- struct{}{}
+			}()
+		}
+		close(start)
+		_, err := ReplaceFile(original.Id, source.Id, false)
+		<-done
+		<-done
+		if err != nil {
+			t.Fatalf("iteration %d: replacement failed: %v", i, err)
+		}
+		current, ok := GetFile(original.Id)
+		if !ok || current.SHA1 != source.SHA1 {
+			t.Fatalf("iteration %d: cleanup removed or changed the replaced file", i)
+		}
+		if _, ok := GetFile(expired.Id); ok {
+			t.Fatalf("iteration %d: expired reference still accessible", i)
+		}
+		DeleteFiles([]models.File{current, source}, false)
+		CleanUp(false)
+	}
+}

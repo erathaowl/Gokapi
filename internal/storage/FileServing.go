@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/forceu/gokapi/internal/configuration"
@@ -380,10 +381,17 @@ const (
 	ParamName
 )
 
+// Serialize replacement with expiry cleanup so a stale metadata snapshot
+// cannot remove a replaced file or its backing content.
+var replacementCleanupMu sync.Mutex
+
 // ReplaceFile replaces the file content of fileId with the content of newFileContentId
 // If delete is true, the NEW file will be deleted.
 // Replacing e2e encrypted files is NOT possible
 func ReplaceFile(fileId, newFileContentId string, delete bool) (models.File, error) {
+	replacementCleanupMu.Lock()
+	defer replacementCleanupMu.Unlock()
+
 	file, ok := GetFile(fileId)
 	if !ok {
 		return models.File{}, ErrorFileNotFound
@@ -819,31 +827,7 @@ func FileExists(file models.File, dataDir string) bool {
 // If the parameter periodic is true, this function is recursive and calls itself every hour.
 func CleanUp(periodic bool) {
 	downloadstatus.Clean()
-	timeNow := time.Now().Unix()
-	wasItemDeleted := false
-	for key, element := range database.GetAllMetadata() {
-		fileExists := FileExists(element, configuration.Get().DataDir)
-		if !fileExists || isExpiredFileWithoutDownload(element, timeNow) || isPendingToBeDeleted(element, timeNow) {
-			deleteFile := true
-			for _, secondLoopElement := range database.GetAllMetadata() {
-				if (element.Id != secondLoopElement.Id) && (element.SHA1 == secondLoopElement.SHA1) {
-					deleteFile = false
-					break
-				}
-			}
-			if deleteFile && fileExists {
-				deleteSource(element, configuration.Get().DataDir)
-			}
-			if element.HotlinkId != "" {
-				database.DeleteHotlink(element.HotlinkId)
-			}
-			database.DeleteMetaData(key)
-			wasItemDeleted = true
-		}
-	}
-	if wasItemDeleted {
-		CleanUp(false)
-	}
+	cleanExpiredFiles()
 	cleanOldTempFiles()
 	cleanHotlinks()
 	cleanInvalidApiKeys()
@@ -855,6 +839,41 @@ func CleanUp(periodic bool) {
 			time.Sleep(time.Hour)
 			CleanUp(periodic)
 		}()
+	}
+}
+
+// cleanExpiredFiles runs the metadata scan and reference checks under the
+// same lock as replacement. Repeat until no expired references remain.
+func cleanExpiredFiles() {
+	replacementCleanupMu.Lock()
+	defer replacementCleanupMu.Unlock()
+
+	for {
+		timeNow := time.Now().Unix()
+		wasItemDeleted := false
+		for key, element := range database.GetAllMetadata() {
+			fileExists := FileExists(element, configuration.Get().DataDir)
+			if !fileExists || isExpiredFileWithoutDownload(element, timeNow) || isPendingToBeDeleted(element, timeNow) {
+				deleteFile := true
+				for _, secondLoopElement := range database.GetAllMetadata() {
+					if (element.Id != secondLoopElement.Id) && (element.SHA1 == secondLoopElement.SHA1) {
+						deleteFile = false
+						break
+					}
+				}
+				if deleteFile && fileExists {
+					deleteSource(element, configuration.Get().DataDir)
+				}
+				if element.HotlinkId != "" {
+					database.DeleteHotlink(element.HotlinkId)
+				}
+				database.DeleteMetaData(key)
+				wasItemDeleted = true
+			}
+		}
+		if !wasItemDeleted {
+			return
+		}
 	}
 }
 
