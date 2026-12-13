@@ -96,6 +96,7 @@ func TestIndexRedirectTarget(t *testing.T) {
 		{"external site", "https://files.example/", "https://example.org/", "", "https://example.org/"},
 		{"local admin", "https://files.example/", "./admin", "", "./admin"},
 		{"local login", "https://files.example/", "/login", "", "/login"},
+		{"default login", "https://files.example/", "./login", "", "./login"},
 		{"prefix root", "https://example.org/gokapi/", "/gokapi", "", "login"},
 		{"prefix index", "https://example.org/gokapi/", "https://example.org/gokapi/index", "", "login"},
 		{"prefix relative root", "https://example.org/gokapi/", ".", "", "login"},
@@ -107,6 +108,27 @@ func TestIndexRedirectTarget(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := indexRedirectTarget(tc.serverURL, tc.redirectURL, tc.requestHost); got != tc.want {
 				t.Errorf("redirect target: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestIndexRedirectToLogin(t *testing.T) {
+	config := configuration.Get()
+	previous := config.RedirectUrl
+	config.RedirectUrl = "./login"
+	t.Cleanup(func() { config.RedirectUrl = previous })
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	for _, endpoint := range []string{"/", "/index", "/index.html"} {
+		t.Run(endpoint, func(t *testing.T) {
+			response, err := client.Get("http://127.0.0.1:53843" + endpoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+			if response.StatusCode != http.StatusOK || response.Request.URL.Path != "/login" {
+				t.Errorf("landing URL ended at %s with status %d, want /login with status 200", response.Request.URL, response.StatusCode)
 			}
 		})
 	}

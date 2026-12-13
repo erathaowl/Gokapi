@@ -161,7 +161,7 @@ func TestToConfiguration(t *testing.T) {
 	test.IsEqualString(t, output.Authentication.Username, "admin")
 	test.IsNotEqualString(t, authsettings.PasswordInternalAuth, "adminadmin")
 	test.IsNotEqualString(t, authsettings.PasswordInternalAuth, "")
-	test.IsEqualString(t, output.RedirectUrl, "https://github.com/Forceu/Gokapi/")
+	test.IsEqualString(t, output.RedirectUrl, "./login")
 }
 
 func TestVerifyPortNumber(t *testing.T) {
@@ -387,7 +387,7 @@ func TestIntegration(t *testing.T) {
 	test.HttpPageResult(t, test.HttpTestConfig{
 		Url:             "http://localhost:53842/setup/start",
 		IsHtml:          false,
-		RequiredContent: []string{"Thank you for choosing Gokapi"},
+		RequiredContent: []string{"Thank you for choosing Gokapi", `name="url_redirection" value="./login"`},
 		Method:          "GET",
 		ResultCode:      200,
 	})
@@ -428,7 +428,7 @@ func TestIntegration(t *testing.T) {
 	test.IsEqualBool(t, settings.UseSsl, false)
 	test.IsEqualBool(t, settings.SaveIp, false)
 	test.IsEqualString(t, settings.ServerUrl, "http://127.0.0.1:53842/")
-	test.IsEqualString(t, settings.RedirectUrl, "https://github.com/Forceu/Gokapi/")
+	test.IsEqualString(t, settings.RedirectUrl, "./login")
 	cconfig, ok := cloudconfig.Load()
 	test.IsEqualBool(t, ok, true)
 	if os.Getenv("GOKAPI_AWS_BUCKET") == "" {
@@ -690,7 +690,7 @@ func createInputInternalAuth() setupValues {
 	values.IncludeFilename.Value = "1"
 	values.Port.Value = "53842"
 	values.ExtUrl.Value = "http://127.0.0.1:53842/"
-	values.RedirectUrl.Value = "https://github.com/Forceu/Gokapi/"
+	values.RedirectUrl.Value = "./login"
 	values.AuthenticationMode.Value = "0"
 	values.AuthUsername.Value = "admin"
 	values.AuthPassword.Value = "adminadmin"
