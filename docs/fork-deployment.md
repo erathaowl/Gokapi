@@ -1,5 +1,7 @@
 # Deployment, configuration and operations
 
+**English** | [Italiano](fork-deployment-it.md)
+
 ## Docker Compose
 
 Use the fork image, not the upstream Docker Hub image. For reproducible deployments pin the immutable release:

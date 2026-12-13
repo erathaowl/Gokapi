@@ -1,5 +1,7 @@
 # Upload defaults, clipboard uploads and file previews
 
+**English** | [Italiano](uploads-it.md)
+
 ## Configurable upload defaults
 
 Set optional environment variables on the server:

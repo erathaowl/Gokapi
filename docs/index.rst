@@ -24,7 +24,7 @@ Key features:
 Fork documentation
 ==================
 
-This repository includes additional features maintained by the fork. The `fork guide <https://github.com/erathaowl/Gokapi/blob/master/docs/fork.md>`_ documents the differences, configuration, upload defaults and previews, clipboard, native MFA, per-user encryption, appearance, migration and release automation. The upstream documentation covers the shared core functionality.
+This repository includes additional features maintained by the fork. The `fork guide <https://github.com/erathaowl/Gokapi/blob/master/docs/fork.md>`_ documents the differences, configuration, upload defaults and previews, clipboard, native MFA, per-user encryption, appearance, migration and release automation. The upstream documentation covers the shared core functionality. An Italian translation of the fork-specific guides is available in the `Italian documentation <https://github.com/erathaowl/Gokapi/blob/master/docs/fork-it.md>`_.
 
 Contents
 ========

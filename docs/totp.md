@@ -1,5 +1,7 @@
 # Native TOTP authentication
 
+**English** | [Italiano](totp-it.md)
+
 TOTP is optional for each account and available only for Gokapi's internal username/password authentication when the configured public Server URL uses HTTPS. OAuth2/OIDC and trusted-header authentication remain the responsibility of the external identity provider. Public file links and permanent API keys are unchanged.
 
 ## Enable and use

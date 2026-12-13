@@ -1,5 +1,7 @@
 # Custom release automation
 
+**English** | [Italiano](custom-release-automation-it.md)
+
 The fork builds the actual checked-out source, including all fork features (upload defaults, previews, clipboard, TOTP, passkeys, per-user encryption and themes). Historical patches in the patches directory are retained for reference but are no longer used for production image builds.
 
 ## Build triggers and tags
@@ -74,4 +76,4 @@ Repository branch protection or Actions workflow permissions may block direct pu
 
 ## Wiki documentation
 
-The fork guides in docs/ are the source of truth for README-linked documentation and the wiki. The wiki publication workflow copies the curated Markdown guides to named Fork-* pages, rewrites internal documentation links for wiki navigation, and updates a managed link section in Home. It does not delete unrelated wiki pages. If the wiki has not been initialized in GitHub or the repository token cannot write to it, publication fails explicitly; see [documentation maintenance](README.md).
+The fork guides in docs/ are the source of truth for README-linked documentation and the wiki. The wiki publication workflow copies the curated Markdown guides in both languages to named Fork-* pages, rewrites internal documentation links for wiki navigation, and updates a managed link section in Home, with English as the default and a dedicated Italian section. It does not delete unrelated wiki pages. If the wiki has not been initialized in GitHub or the repository token cannot write to it, publication fails explicitly; see [documentation maintenance](README.md).

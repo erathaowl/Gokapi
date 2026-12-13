@@ -15,7 +15,14 @@ PAGES = {
     "passkeys.md": "Fork-Passkeys",
     "themes.md": "Fork-Themes",
     "custom-release-automation.md": "Fork-Release-Automation",
+    "README.md": "Fork-Documentation-Maintenance",
 }
+ENGLISH_PAGES = PAGES.copy()
+ITALIAN_PAGES = {
+    source.removesuffix(".md") + "-it.md": page + "-it"
+    for source, page in ENGLISH_PAGES.items()
+}
+PAGES.update(ITALIAN_PAGES)
 START = "<!-- gokapi-fork-docs:start -->"
 END = "<!-- gokapi-fork-docs:end -->"
 
@@ -41,14 +48,23 @@ def publish(wiki):
     for source, page in PAGES.items():
         content = (DOCS / source).read_text(encoding="utf-8")
         content = re.sub(r"\]\(([^)\s]+)\)", convert_link, content)
-        content += "\n\n[Back to fork guide](" + REPO + "/wiki/Fork-Guide) · [Edit source](" + REPO + "/blob/master/docs/" + source + ")\n"
+        if source in ITALIAN_PAGES:
+            content += "\n\n[Torna alla guida del fork](" + REPO + "/wiki/Fork-Guide-it) · [Modifica sorgente](" + REPO + "/blob/master/docs/" + source + ")\n"
+        else:
+            content += "\n\n[Back to fork guide](" + REPO + "/wiki/Fork-Guide) · [Edit source](" + REPO + "/blob/master/docs/" + source + ")\n"
         (wiki / (page + ".md")).write_text(content, encoding="utf-8")
     home = wiki / "Home.md"
     current = home.read_text(encoding="utf-8") if home.exists() else "# Gokapi\n"
     section = START + "\n\n## Fork documentation\n\n"
     section += "See the [complete fork guide](" + REPO + "/wiki/Fork-Guide) for setup, all extension features, configuration and recovery.\n\n"
-    for source, page in PAGES.items():
+    for source, page in ENGLISH_PAGES.items():
         if source != "fork.md":
+            title = (DOCS / source).read_text(encoding="utf-8").splitlines()[0].lstrip("# ")
+            section += "- [" + title + "](" + REPO + "/wiki/" + page + ")\n"
+    section += "\n## Documentazione in italiano\n\n"
+    section += "Consulta la [guida completa del fork in italiano](" + REPO + "/wiki/Fork-Guide-it) per installazione, funzionalità, configurazione e recupero.\n\n"
+    for source, page in ITALIAN_PAGES.items():
+        if source != "fork-it.md":
             title = (DOCS / source).read_text(encoding="utf-8").splitlines()[0].lstrip("# ")
             section += "- [" + title + "](" + REPO + "/wiki/" + page + ")\n"
     section += "\n" + END
