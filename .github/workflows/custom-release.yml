@@ -51,7 +51,7 @@ jobs:
             echo "::error::FORK_VERSION must contain X.Y.Z."
             exit 1
           fi
-          release_tag="v$version-fork"
+          release_tag="v$version"
           master_release=false
 
           valid_tag() {
@@ -68,8 +68,8 @@ jobs:
               echo "::error::Invalid Docker tag."
               exit 1
             fi
-            if [[ "$CUSTOM_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-fork$ ]]; then
-              echo "::error::Immutable fork release tags are reserved. Run master without a custom tag."
+            if [[ "$CUSTOM_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-fork)?$ ]]; then
+              echo "::error::Immutable release tags are reserved. Run master without a custom tag."
               exit 1
             fi
             if [[ "$GITHUB_REF_NAME" != master ]] && reserved_tag "$CUSTOM_TAG"; then
@@ -78,8 +78,12 @@ jobs:
             fi
             tags="$CUSTOM_TAG"
           elif [[ "$GITHUB_REF_NAME" == master ]]; then
-            # The numeric tag tracks the current master at this fork version.
-            # The vX.Y.Z-fork release tag below remains immutable.
+            # Keep historical releases under their existing tag instead of duplicating them.
+            legacy_tag="$(git ls-remote --tags origin "refs/tags/v$version-fork")"
+            if [[ -n "$legacy_tag" ]]; then
+              release_tag="v$version-fork"
+            fi
+            # The numeric tag tracks master; the release tag remains immutable.
             tags="latest $version dev master"
             master_release=true
           else
@@ -241,7 +245,7 @@ jobs:
           fi
 
           {
-            echo "Gokapi fork version $VERSION."
+            echo "Gokapi version $VERSION."
             echo
             if [[ "$VERSION" == 2.4.0 ]]; then
               echo "- Optional per-user TOTP with QR enrollment and single-use recovery codes."
@@ -268,6 +272,6 @@ jobs:
           } > "$RUNNER_TEMP/release-notes.md"
 
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "Gokapi $VERSION (fork)" \
+            --verify-tag --title "Gokapi $VERSION" \
             --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes --latest
           echo "Published $RELEASE_TAG ($digest)." >> "$GITHUB_STEP_SUMMARY"

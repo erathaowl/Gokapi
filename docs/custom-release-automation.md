@@ -9,11 +9,11 @@ The [build workflow](../.github/workflows/custom-release.yml) runs after pushes 
 | Source | Published Docker tags |
 | --- | --- |
 | master, default | latest, the numeric FORK_VERSION, dev, master |
-| master, first build of a new version | Also vX.Y.Z-fork and a GitHub Release |
+| master, first build of a new version | Also vX.Y.Z and a GitHub Release |
 | other branch | Sanitized branch name (feature/totp becomes feature-totp) |
 | manual dispatch with tag input | Only the requested tag |
 
-The numeric version and latest are moving tags. The vX.Y.Z-fork tag identifies the immutable release image and its exact Git commit. Updating master without bumping FORK_VERSION updates the moving tags but leaves the immutable release untouched. Existing dev and master tags remain compatibility aliases of tested master. Non-master branches cannot overwrite stable aliases or version tags; names that collide are prefixed with branch-. Manual custom tags must match the Docker tag syntax, and the immutable release tags are reserved.
+The numeric version and latest are moving tags. The vX.Y.Z tag identifies the immutable release image and its exact Git commit. Historical vX.Y.Z-fork tags remain unchanged and are reused when rebuilding an already released version. New releases are titled Gokapi X.Y.Z. Updating master without bumping FORK_VERSION updates the moving tags but leaves the immutable release untouched. Existing dev and master tags remain compatibility aliases of tested master. Non-master branches cannot overwrite stable aliases or version tags; names that collide are prefixed with branch-. Manual custom tags must match the Docker tag syntax, and the immutable release tags are reserved.
 
 To publish a new release, increment FORK_VERSION in a tested PR and merge it into master. After all tests pass, the workflow reserves a Git tag at the exact source commit, builds both architectures, pushes the image and creates the GitHub Release with the manifest digest. If publication fails after reserving the tag, rerun the original workflow run before moving to another version. Existing release tags are never moved. If the immutable image is missing, recover it from the tagged source instead of overwriting it with another commit.
 
