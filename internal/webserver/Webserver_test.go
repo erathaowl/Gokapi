@@ -92,6 +92,7 @@ func TestAssetCacheVersion(t *testing.T) {
 		{"html_login.tmpl", "passkey.js"},
 		{"html_passkey.tmpl", "passkey.js"},
 		{"html_download.tmpl", "file_preview.js"},
+		{"html_appearance.tmpl", "appearance.js"},
 	} {
 		content, err := templateFolderEmbedded.ReadFile("web/templates/" + tc.file)
 		if err != nil {

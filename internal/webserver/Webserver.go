@@ -111,6 +111,7 @@ func Start() {
 	mux.HandleFunc("/{$}", showIndex)
 	mux.HandleFunc("/auth/token", requireLogin(handleGenerateAuthToken, false, false))
 	mux.HandleFunc("/admin", requireLogin(showAdminMenu, true, false))
+	mux.HandleFunc("/appearance", requireLogin(showAppearance, true, false))
 	mux.HandleFunc("/api/", processApi)
 	mux.HandleFunc("/apiKeys", requireLogin(showApiAdmin, true, false))
 	mux.HandleFunc("/changePassword", requireLogin(changePassword, true, true))

@@ -163,7 +163,7 @@ func Open(dir string) (*Store, error) {
 		return s, err
 	}
 	if IsCustomImage(next.BackgroundImage) {
-		info, err := os.Stat(s.imagePath(next.BackgroundImage))
+		info, err := os.Lstat(s.imagePath(next.BackgroundImage))
 		if err != nil || !info.Mode().IsRegular() {
 			return s, errors.New("theme background is missing")
 		}
@@ -209,8 +209,6 @@ func PrepareImage(data []byte) ([]byte, string, error) {
 
 // Save serializes changes. The active settings change only after successful atomic persistence.
 func (s *Store) Save(next Settings, upload []byte) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	var imageData []byte
 	if next.BackgroundImage == "upload" {
 		var err error
@@ -225,6 +223,8 @@ func (s *Store) Save(next Settings, upload []byte) error {
 	if err != nil {
 		return err
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	old := s.active.BackgroundImage
 	if IsCustomImage(next.BackgroundImage) && len(imageData) == 0 && next.BackgroundImage != old {
 		return fmt.Errorf("%w: unknown custom background", ErrInvalid)
@@ -264,7 +264,12 @@ func (s *Store) Background(id string) ([]byte, error) {
 	if !IsCustomImage(id) || id != s.active.BackgroundImage {
 		return nil, os.ErrNotExist
 	}
-	return os.ReadFile(s.imagePath(id))
+	path := s.imagePath(id)
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, os.ErrNotExist
+	}
+	return os.ReadFile(path)
 }
 
 func atomicWrite(path string, data []byte) error {

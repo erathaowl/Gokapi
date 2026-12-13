@@ -34,7 +34,7 @@
         const lum = luminance(accent);
         prop("accent-text", contrast(lum, 0) > contrast(lum, 1) ? "#000000" : "#ffffff");
         prop("accent-link", contrast(lum, luminance(surface)) >= 4.5 ? accent : "#ffffff");
-        prop("overlay", overlay + "%");
+        prop("overlay", (image.value === "none" ? "0" : overlay) + "%");
         prop("background-size", size);
         prop("background-position", position);
         field("overlay-value").textContent = overlay + "%";
@@ -71,7 +71,15 @@
         file.value = "";
         preview();
     });
-    image.addEventListener("change", () => { if (image.value !== "upload") file.value = ""; });
+    image.addEventListener("change", () => {
+        if (image.value !== "upload") file.value = "";
+        else if (Number(field("overlay").value) < 45) field("overlay").value = "45";
+        preview();
+    });
+    form.querySelector('button[value="reset"]').addEventListener("click", () => {
+        file.value = "";
+        file.disabled = true;
+    });
     form.addEventListener("input", preview);
     form.addEventListener("change", preview);
     preview();

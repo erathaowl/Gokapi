@@ -37,7 +37,6 @@ func currentTheme() theme.Settings {
 }
 
 func registerThemeRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("/appearance", requireLogin(showAppearance, true, false))
 	mux.HandleFunc("/theme.css", serveThemeCSS)
 	mux.HandleFunc("/theme/background/{id}", serveThemeBackground)
 }
@@ -51,7 +50,9 @@ func serveThemeCSS(w http.ResponseWriter, r *http.Request) {
 	}
 	s := currentTheme()
 	background := "none"
-	if s.BackgroundImage != "none" {
+	if s.BackgroundImage == "none" {
+		s.BackgroundOverlay = 0
+	} else {
 		background = fmt.Sprintf("url(\"./theme/background/%s\")", s.BackgroundImage)
 	}
 	// All interpolated values are either strict RGB colors, fixed enum values or a validated content hash.
@@ -216,5 +217,6 @@ func saveAppearance(w http.ResponseWriter,r *http.Request,user models.User) {
 		}
 		return
 	}
-	http.Redirect(w,r,"./appearance?saved=1",http.StatusSeeOther)
+	w.Header().Set("Location", "./appearance?saved=1")
+	w.WriteHeader(http.StatusSeeOther)
 }
