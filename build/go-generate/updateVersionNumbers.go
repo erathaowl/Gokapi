@@ -14,6 +14,7 @@ import (
 )
 
 const fileMain = "../../cmd/gokapi/Main.go"
+const fileForkVersion = "../../FORK_VERSION"
 const fileApiSpecs = "../../openapi.json"
 const fileMinify = "../../build/go-generate/minifyStaticContent.go"
 const fileVersionConstants = "../../internal/webserver/web/templates/string_constants.tmpl"
@@ -182,7 +183,19 @@ func checkFileExists(filename string) {
 
 func insertVersionNumbers(input string) string {
 	versionGokapi := parseGokapiVersion()
-	hashedVersion := getShortSHA256Hash(versionGokapi)
+	forkVersion, err := os.ReadFile(fileForkVersion)
+	if err != nil {
+		fmt.Println("FAIL: Reading fork version")
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	versionFork := strings.TrimSpace(string(forkVersion))
+	if versionFork == "" {
+		fmt.Println("FAIL: Empty fork version")
+		os.Exit(1)
+	}
+	// Both upstream and fork releases must invalidate versioned assets.
+	hashedVersion := getShortSHA256Hash(versionGokapi + ":" + versionFork)
 	result := strings.ReplaceAll(input, "%gokapiversion%", versionGokapi)
 	result = strings.ReplaceAll(result, "%gokapiversionInt%", parseVersionAsInt(versionGokapi))
 	result = strings.ReplaceAll(result, "%versionnumber%", hashedVersion)
@@ -241,8 +254,7 @@ func parseGokapiVersion() string {
 const templateVersions = `// File contains auto-generated values. Do not change manually
 {{define "version"}}%gokapiversion%{{end}}
 
-// Specifies the version of JS files, so that the browser doesn't
-// use a cached version, if the file has been updated
+// Asset cache version derived from the upstream and fork versions.
 {{define "version_number"}}%versionnumber%{{end}}
 `
 

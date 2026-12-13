@@ -186,7 +186,7 @@
              location.href = "./downloadFile?id={{ .Id }}";
            }
         </script>
-        <script src="./js/file_preview.js?v=1" defer></script>
+        <script src="./js/file_preview.js?v={{template "version_number"}}" defer></script>
 {{ end }}
 {{ if .EndToEndEncryption }}
         <script> 

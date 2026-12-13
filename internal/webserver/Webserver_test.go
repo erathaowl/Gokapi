@@ -4,8 +4,10 @@ package webserver
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -53,6 +55,49 @@ func TestEmbedFs(t *testing.T) {
 	}
 	if !strings.Contains(templates.DefinedTemplates(), "header") {
 		t.Error("Unable to parse templates")
+	}
+}
+
+func TestAssetCacheVersion(t *testing.T) {
+	templates, err := template.New("").ParseFS(templateFolderEmbedded, "web/templates/string_constants.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var upstream, version strings.Builder
+	if err := templates.ExecuteTemplate(&upstream, "version", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := templates.ExecuteTemplate(&version, "version_number", nil); err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf("%x", sha256.Sum256([]byte(upstream.String()+":"+gokapi.ForkVersion())))[:10]
+	if version.String() != want {
+		t.Fatalf("asset cache version = %q, want %q; run go generate ./...", version.String(), want)
+	}
+	for _, asset := range []string{
+		"css/min/gokapi.min." + want + ".css",
+		"js/min/admin.min." + want + ".js",
+		"js/min/all_public.min." + want + ".js",
+		"js/min/end2end_admin.min." + want + ".js",
+		"js/min/end2end_download.min." + want + ".js",
+		"js/min/public_upload.min." + want + ".js",
+	} {
+		if _, err := staticFolderEmbedded.ReadFile("web/static/" + asset); err != nil {
+			t.Error(err)
+		}
+	}
+	for _, tc := range []struct{ file, script string }{
+		{"html_login.tmpl", "passkey.js"},
+		{"html_passkey.tmpl", "passkey.js"},
+		{"html_download.tmpl", "file_preview.js"},
+	} {
+		content, err := templateFolderEmbedded.ReadFile("web/templates/" + tc.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(content), tc.script+`?v={{template "version_number"}}`) {
+			t.Errorf("%s must use the shared asset cache version for %s", tc.file, tc.script)
+		}
 	}
 }
 
