@@ -211,3 +211,7 @@ Powered by [Jetbrains](https://jb.gg/OpenSourceSupport)
 
 
 
+
+### Instance appearance
+
+Super Admins can open **Appearance** to choose a dark theme preset, adjust the page, surface and accent colors, and select or upload a background image. Themes are stored independently in the existing configuration volume. See [theme configuration and operation](docs/themes.md).

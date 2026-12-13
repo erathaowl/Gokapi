@@ -20,6 +20,7 @@ const (
 	TypeApiToken // currently not used
 	TypeTotpLogin
 	TypeTotpSettings
+	TypeAppearance
 )
 
 type csrfToken struct {

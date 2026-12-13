@@ -47,6 +47,8 @@ func TestEmbedFs(t *testing.T) {
 	funcMap := template.FuncMap{
 		"newAdminButtonContext": newAdminButtonContext,
 		"forkVersion":           gokapi.ForkVersion,
+		"currentTheme":          currentTheme,
+		"customStaticSettings":  func() customStatic { return customStaticInfo },
 	}
 	templates, err := template.New("").Funcs(funcMap).ParseFS(templateFolderEmbedded, "web/templates/*.tmpl")
 	if err != nil {
@@ -90,6 +92,7 @@ func TestAssetCacheVersion(t *testing.T) {
 		{"html_login.tmpl", "passkey.js"},
 		{"html_passkey.tmpl", "passkey.js"},
 		{"html_download.tmpl", "file_preview.js"},
+		{"html_appearance.tmpl", "appearance.js"},
 	} {
 		content, err := templateFolderEmbedded.ReadFile("web/templates/" + tc.file)
 		if err != nil {

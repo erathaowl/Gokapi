@@ -1,0 +1,78 @@
+{{define "appearance"}}{{template "header" .}}
+<div class="card mx-auto text-start w-100" style="max-width: 46rem">
+  <div class="card-body p-3 p-md-4">
+    <h2 class="h4">Appearance</h2>
+    <p>Customize this instance for everyone. Changes in the preview are not applied until saved.</p>
+    {{if .Saved}}<div class="alert alert-success" role="status">Appearance saved.</div>{{end}}
+    {{if .Error}}<div class="alert alert-danger" role="alert">{{.Error}}</div>{{end}}
+    <form id="appearance-form" method="post" action="./appearance" enctype="multipart/form-data">
+      <input type="hidden" name="csrf-token" value="{{.CsrfToken}}">
+      <label class="form-label" for="theme-preset">Theme preset</label>
+      <select class="form-select mb-3" id="theme-preset" name="preset">
+        {{range .Presets}}<option value="{{.Preset}}" data-background="{{.BackgroundColor}}" data-surface="{{.SurfaceColor}}" data-accent="{{.AccentColor}}" data-image="{{.BackgroundImage}}" data-overlay="{{.BackgroundOverlay}}" {{if eq .Preset $.Theme.Preset}}selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-4">
+          <label for="theme-background" class="form-label">Background</label>
+          <input class="form-control form-control-color w-100" id="theme-background" type="color" name="background" value="{{.Theme.BackgroundColor}}" required>
+        </div>
+        <div class="col-12 col-sm-4">
+          <label for="theme-surface" class="form-label">Surfaces</label>
+          <input class="form-control form-control-color w-100" id="theme-surface" type="color" name="surface" value="{{.Theme.SurfaceColor}}" required>
+        </div>
+        <div class="col-12 col-sm-4">
+          <label for="theme-accent" class="form-label">Accent</label>
+          <input class="form-control form-control-color w-100" id="theme-accent" type="color" name="accent" value="{{.Theme.AccentColor}}" required>
+        </div>
+      </div>
+      <p class="small text-white-50">Choose dark background and surface colors for readable white text.</p>
+      <label for="theme-image" class="form-label">Background image</label>
+      <select class="form-select mb-2" name="background-image" id="theme-image">
+        <option value="none" {{if eq .Theme.BackgroundImage "none"}}selected{{end}}>No image</option>
+        {{range .Presets}}<option value="{{.Preset}}" {{if eq .Preset $.Theme.BackgroundImage}}selected{{end}}>{{.Name}} background</option>{{end}}
+        {{if .CustomImage}}<option value="{{.Theme.BackgroundImage}}" selected>Current custom image</option>{{end}}
+        <option value="upload">Upload a custom image</option>
+      </select>
+      <label class="form-label" for="theme-image-file">Custom image (JPEG or PNG, up to 5 MiB)</label>
+      <input class="form-control mb-3" type="file" id="theme-image-file" name="image" accept="image/jpeg,image/png">
+      <div class="row g-3 mb-3">
+        <div class="col-6">
+          <label for="theme-size" class="form-label">Size</label>
+          <select class="form-select" name="size" id="theme-size">
+            <option value="cover" {{if eq .Theme.BackgroundSize "cover"}}selected{{end}}>Cover</option>
+            <option value="contain" {{if eq .Theme.BackgroundSize "contain"}}selected{{end}}>Contain</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label for="theme-position" class="form-label">Position</label>
+          <select class="form-select" name="position" id="theme-position">
+            <option value="center" {{if eq .Theme.BackgroundPosition "center"}}selected{{end}}>Center</option>
+            <option value="top" {{if eq .Theme.BackgroundPosition "top"}}selected{{end}}>Top</option>
+            <option value="bottom" {{if eq .Theme.BackgroundPosition "bottom"}}selected{{end}}>Bottom</option>
+          </select>
+        </div>
+      </div>
+      <label for="theme-overlay" class="form-label">Background overlay <output id="theme-overlay-value">{{.Theme.BackgroundOverlay}}%</output></label>
+      <input class="form-range mb-3" name="overlay" id="theme-overlay" type="range" min="0" max="100" step="1" value="{{.Theme.BackgroundOverlay}}">
+      <section id="theme-preview" class="theme-preview rounded p-3 text-center mb-3">
+        <h3 class="h5">Live preview</h3>
+        <div class="card mx-auto" style="max-width:24rem">
+          <div class="card-body">
+            <div class="upload-box p-3 mb-3"><i class="bi bi-cloud-arrow-up"></i> Drop files here</div>
+            <button type="button" class="btn btn-primary">Upload files</button>
+            <p class="small mt-3 mb-0"><span class="badge bg-success">Success</span> <span class="badge bg-danger">Error</span></p>
+          </div>
+        </div>
+      </section>
+      <p id="theme-validation" role="status" class="text-warning small"></p>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" type="submit" id="theme-save" name="action" value="save">Save</button>
+        <a class="btn btn-outline-light" href="./appearance">Cancel</a>
+        <button class="btn btn-outline-light ms-auto" type="submit" name="action" value="reset" formnovalidate>Reset defaults</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script src="./js/appearance.js?v={{template "version_number"}}" defer></script>
+{{template "footer" true}}
+{{end}}

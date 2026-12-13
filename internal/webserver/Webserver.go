@@ -98,6 +98,7 @@ var srv http.Server
 
 // Start the webserver on the port set in the config
 func Start() {
+	loadTheme()
 	initTemplates(templateFolderEmbedded)
 	webserverDir, _ := fs.Sub(staticFolderEmbedded, "web/static")
 	var err error
@@ -110,6 +111,7 @@ func Start() {
 	mux.HandleFunc("/{$}", showIndex)
 	mux.HandleFunc("/auth/token", requireLogin(handleGenerateAuthToken, false, false))
 	mux.HandleFunc("/admin", requireLogin(showAdminMenu, true, false))
+	mux.HandleFunc("/appearance", requireLogin(showAppearance, true, false))
 	mux.HandleFunc("/api/", processApi)
 	mux.HandleFunc("/apiKeys", requireLogin(showApiAdmin, true, false))
 	mux.HandleFunc("/changePassword", requireLogin(changePassword, true, true))
@@ -151,6 +153,7 @@ func Start() {
 	mux.HandleFunc("/dh/{id}/{filename}", downloadFileWithNameInUrl)
 
 	addMuxForCustomContent(mux)
+	registerThemeRoutes(mux)
 
 	if configuration.Get().Authentication.Method == models.AuthenticationOAuth2 {
 		oauth.Init(configuration.Get().ServerUrl, configuration.Get().Authentication)
@@ -235,6 +238,8 @@ func initTemplates(templateFolderEmbedded embed.FS) {
 	funcMap := template.FuncMap{
 		"newAdminButtonContext": newAdminButtonContext,
 		"forkVersion":           gokapi.ForkVersion,
+		"currentTheme":          currentTheme,
+		"customStaticSettings":  func() customStatic { return customStaticInfo },
 	}
 	if helper.FolderExists("templates") {
 		fmt.Println("Found folder 'templates', using local folder instead of internal template folder")
@@ -947,6 +952,7 @@ const (
 	ViewUsers
 	// ViewFileRequests is the identifier for the file request menu
 	ViewFileRequests
+	ViewAppearance
 )
 
 // Converts the globalConfig variable to an AdminView struct to pass the infos to

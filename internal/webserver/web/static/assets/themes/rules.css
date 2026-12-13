@@ -1,0 +1,99 @@
+/* Overrides are opt-in: the original Default preset retains the upstream styling. */
+:where(html[data-gokapi-theme] body).bg-dark,
+.theme-preview {
+    background-color: var(--gokapi-background) !important;
+    background-image: linear-gradient(rgb(0 0 0 / var(--gokapi-overlay)), rgb(0 0 0 / var(--gokapi-overlay))), var(--gokapi-background-image);
+    background-size: 100% 100%, var(--gokapi-background-size);
+    background-position: center, var(--gokapi-background-position);
+    background-repeat: no-repeat;
+}
+:where(html[data-gokapi-theme] body).bg-dark {
+    background-attachment: fixed;
+}
+@media (max-width: 767px) {
+    :where(html[data-gokapi-theme] body).bg-dark { background-attachment: scroll; }
+}
+:where(html[data-gokapi-theme]) .card,
+:where(html[data-gokapi-theme]) .card-body,
+:where(html[data-gokapi-theme]) .modal-content,
+:where(html[data-gokapi-theme]) .gokapi-dialog,
+:where(html[data-gokapi-theme]) .upload-box,
+:where(html[data-gokapi-theme]) .upload-option-card,
+:where(html[data-gokapi-theme]) .stat-card {
+    background-color: var(--gokapi-surface);
+    color: #fff;
+}
+:where(html[data-gokapi-theme] .card).bg-dark,
+:where(html[data-gokapi-theme] .modal-content).bg-dark,
+:where(html[data-gokapi-theme]) .dark-list-item {
+    background-color: var(--gokapi-surface) !important;
+    color: #fff;
+}
+:where(html[data-gokapi-theme]) .card,
+:where(html[data-gokapi-theme]) .stat-card,
+:where(html[data-gokapi-theme]) .file-card {
+    border-color: color-mix(in srgb, var(--gokapi-surface), #fff 16%);
+}
+:where(html[data-gokapi-theme]) .table-dark {
+    --bs-table-bg: var(--gokapi-surface);
+    --bs-table-striped-bg: color-mix(in srgb, var(--gokapi-surface), #fff 5%);
+    --bs-table-hover-bg: color-mix(in srgb, var(--gokapi-surface), #fff 9%);
+    --bs-table-border-color: color-mix(in srgb, var(--gokapi-surface), #fff 16%);
+}
+:where(html[data-gokapi-theme]) .upload-box:hover,
+:where(html[data-gokapi-theme]) .upload-box.highlight,
+:where(html[data-gokapi-theme]) .upload-box.dz-drag-hover {
+    border-color: var(--gokapi-accent);
+    background-color: color-mix(in srgb, var(--gokapi-surface), var(--gokapi-accent) 8%);
+}
+:where(html[data-gokapi-theme]) .btn-primary,
+:where(html[data-gokapi-theme]) .btn-upload-custom:not(:disabled) {
+    --bs-btn-color: var(--gokapi-accent-text);
+    --bs-btn-bg: var(--gokapi-accent);
+    --bs-btn-border-color: var(--gokapi-accent);
+    --bs-btn-hover-color: var(--gokapi-accent-text);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--gokapi-accent), var(--gokapi-accent-hover-mix) 10%);
+    --bs-btn-hover-border-color: var(--bs-btn-hover-bg);
+    --bs-btn-active-color: var(--gokapi-accent-text);
+    --bs-btn-active-bg: var(--bs-btn-hover-bg);
+    --bs-btn-active-border-color: var(--bs-btn-hover-bg);
+    --bs-btn-disabled-color: var(--gokapi-accent-text);
+    --bs-btn-disabled-bg: var(--gokapi-accent);
+    --bs-btn-disabled-border-color: var(--gokapi-accent);
+}
+:where(html[data-gokapi-theme]) .btn-upload-custom:not(:disabled) {
+    background-color: var(--gokapi-accent) !important;
+    color: var(--gokapi-accent-text);
+}
+:where(html[data-gokapi-theme]) .btn-upload-custom:hover:not(:disabled) {
+    background-color: var(--bs-btn-hover-bg) !important;
+}
+:where(html[data-gokapi-theme]) .nav-masthead .active {
+    border-bottom-color: var(--gokapi-accent);
+}
+:where(html[data-gokapi-theme]) .btn-link,
+:where(html[data-gokapi-theme]) .upload-option-icon,
+:where(html[data-gokapi-theme]) .icon-container {
+    color: var(--gokapi-accent-link);
+}
+:where(html[data-gokapi-theme]) .form-check-input:checked {
+    background-color: var(--gokapi-accent);
+    border-color: var(--gokapi-accent);
+}
+:where(html[data-gokapi-theme]) .form-control:focus,
+:where(html[data-gokapi-theme]) .form-select:focus,
+:where(html[data-gokapi-theme]) .btn:focus-visible {
+    outline: 2px solid var(--gokapi-accent);
+    outline-offset: 2px;
+}
+:where(html[data-gokapi-theme]) .popover {
+    --bs-popover-bg: var(--gokapi-surface);
+    --bs-popover-header-bg: var(--gokapi-surface);
+}
+:where(html[data-gokapi-theme]) .upload-option-card .form-control,
+:where(html[data-gokapi-theme]) .upload-option-suffix,
+:where(html[data-gokapi-theme]) .log-dark-input,
+:where(html[data-gokapi-theme]) .input-group-text-dark {
+    background-color: color-mix(in srgb, var(--gokapi-surface), #fff 6%) !important;
+    color: #fff;
+}

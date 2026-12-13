@@ -123,13 +123,13 @@ jobs:
           go test ./... -parallel 8 -count=1 -tags=test,noaws
           go test ./... -count=1 -tags=test,noaws,integration
           GOKAPI_AWS_BUCKET=gokapi GOKAPI_AWS_REGION=eu-central-1 GOKAPI_AWS_KEY=keyid GOKAPI_AWS_KEY_SECRET=secret go test ./... -count=1 -tags=test,awstest
-          go test -race -count=1 -tags=test,noaws ./internal/webserver/authentication/... ./internal/configuration/database/dbabstraction
+          go test -race -count=1 -tags=test,noaws ./internal/webserver/authentication/... ./internal/configuration/database/dbabstraction ./internal/configuration/theme
 
-      - name: Test passkeys and per-user encryption in Chromium
+      - name: Test passkeys, encryption and appearance in browsers
         run: |
           npm install --prefix "$RUNNER_TEMP/gokapi-passkey-browser" --no-save --ignore-scripts playwright@1.56.1
-          "$RUNNER_TEMP/gokapi-passkey-browser/node_modules/.bin/playwright" install chromium --with-deps
-          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^(TestPasskeyBrowser|TestPerUserEncryptionBrowser)$'
+          "$RUNNER_TEMP/gokapi-passkey-browser/node_modules/.bin/playwright" install chromium webkit --with-deps
+          NODE_PATH="$RUNNER_TEMP/gokapi-passkey-browser/node_modules" go test -count=1 -tags=test,noaws,browser ./internal/webserver -run '^(TestPasskeyBrowser|TestPerUserEncryptionBrowser|TestThemeBrowser)$'
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3

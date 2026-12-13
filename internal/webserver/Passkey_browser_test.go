@@ -31,6 +31,7 @@ func TestPasskeyBrowser(t *testing.T) {
 	if err!=nil {t.Fatal(err)}
 	mux:=http.NewServeMux()
 	mux.Handle("/",filesystemHandler(static))
+	registerThemeRoutes(mux)
 	mux.HandleFunc("/login",showLogin)
 	mux.HandleFunc("/login/passkey/begin",beginPasskeyLogin)
 	mux.HandleFunc("/login/passkey/finish",finishPasskeyLogin)

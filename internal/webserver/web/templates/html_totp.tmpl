@@ -1,5 +1,5 @@
 {{define "mfa_header"}}<!doctype html>
-<html lang="en" class="h-100">
+<html lang="en" class="h-100"{{if (currentTheme).Custom}} data-gokapi-theme="custom"{{end}}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,6 +9,8 @@
     <link href="./assets/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="./css/min/gokapi.min.{{template "version_number"}}.css" rel="stylesheet">
     <link href="./assets/dist/icons/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
+    {{template "theme_header"}}
 </head>
 <body class="bg-dark text-white">
 <main class="container py-4">
