@@ -658,6 +658,44 @@ func (p *paramUserCreate) New() requestParser {
 	return &paramUserCreate{}
 }
 
+// ParseRequest reads r and saves the passed header values in the paramUserEncryption struct
+// In the end, ProcessParameter() is called
+func (p *paramUserEncryption) ParseRequest(r *http.Request) error {
+	var err error
+	var exists bool
+	p.foundHeaders = make(map[string]bool)
+
+	// RequestParser header value "userid", required: true
+	exists, err = checkHeaderExists(r, "userid", true, false)
+	if err != nil {
+		return err
+	}
+	p.foundHeaders["userid"] = exists
+	if exists {
+		p.Id, err = parseHeaderInt(r, "userid")
+		if err != nil {
+			return fmt.Errorf("invalid value in header userid supplied")
+		}
+	}
+
+	// RequestParser header value "encryptionMode", required: true
+	exists, err = checkHeaderExists(r, "encryptionMode", true, true)
+	if err != nil {
+		return err
+	}
+	p.foundHeaders["encryptionMode"] = exists
+	if exists {
+		p.ModeRaw = r.Header.Get("encryptionMode")
+	}
+
+	return p.ProcessParameter(r)
+}
+
+// New returns a new instance of paramUserEncryption struct
+func (p *paramUserEncryption) New() requestParser {
+	return &paramUserEncryption{}
+}
+
 // ParseRequest reads r and saves the passed header values in the paramUserChangeRank struct
 // In the end, ProcessParameter() is called
 func (p *paramUserChangeRank) ParseRequest(r *http.Request) error {
