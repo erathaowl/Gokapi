@@ -28,7 +28,7 @@ Il fork usa una numerazione indipendente. Il footer web mostra la versione del f
 | Redirect predefinito della root | URL del repository upstream nelle nuove installazioni | Login locale, destinazione configurabile e protezione dai loop |
 | Release Docker | Build upstream su Docker Hub | Build GHCR AMD64/ARM64 testate, tag di release immutabili e sincronizzazione upstream notturna |
 
-Il confronto si riferisce al [commit upstream di base](https://github.com/Forceu/Gokapi/commit/88827deda9637ea1bc0706bf18f8d22343814fce), la cui versione applicativa è `2.2.5-dev`. Descrive le funzionalità del [fork v2.8.0](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.0); le future versioni upstream potrebbero differire.
+Il confronto si riferisce al [commit upstream di base](https://github.com/Forceu/Gokapi/commit/0ff1dd9666cd7cc725ca7bb10162cdccee8cddfc), la cui versione applicativa è `2.2.5-dev`. Descrive le funzionalità del [fork v2.8.1](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.1); le future versioni upstream potrebbero differire.
 
 ## Installazione rapida
 
@@ -61,7 +61,7 @@ docker compose up -d
 
 Apri http://localhost:53842/setup per completare la configurazione iniziale. Per l'accesso remoto, termina TLS su un reverse proxy fidato e imposta il Server URL pubblico in modo che corrisponda all'indirizzo HTTPS usato dal browser. Il TOTP nativo richiede HTTPS; le passkey native richiedono anche un hostname. Mantieni privato il backend non cifrato.
 
-Per fissare la release corrente esatta, usa `ghcr.io/erathaowl/gokapi:v2.8.0`. Conserva entrambi i volumi persistenti e il database. Leggi le [precauzioni per aggiornamento e rollback](docs/fork-deployment-it.md#aggiornamento-di-uninstallazione-esistente) prima di passare dalla versione upstream o da un fork precedente.
+Per fissare la release corrente esatta, usa `ghcr.io/erathaowl/gokapi:v2.8.1`. Conserva entrambi i volumi persistenti e il database. Leggi le [precauzioni per aggiornamento e rollback](docs/fork-deployment-it.md#aggiornamento-di-uninstallazione-esistente) prima di passare dalla versione upstream o da un fork precedente.
 
 ## Funzionalità e impostazioni del fork
 
@@ -95,7 +95,7 @@ Imposta il nome dell'istanza con `PublicName` in `config.json` e riavvia. Nelle 
 
 | Origine | Tag pubblicati |
 | --- | --- |
-| Master testato | `latest`, versione numerica corrente (es. `2.8.0`), `master`, `dev` |
+| Master testato | `latest`, versione numerica corrente (es. `2.8.1`), `master`, `dev` |
 | Prima pubblicazione riuscita di una nuova versione | `vX.Y.Z` immutabile e GitHub Release intitolata `Gokapi X.Y.Z` |
 | Branch di sviluppo | Nome del branch normalizzato, es. `feature-instance-themes` |
 | Tag personalizzato manuale | Solo il tag richiesto, se consentito |

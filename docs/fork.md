@@ -2,7 +2,7 @@
 
 **English** | [Italiano](fork-it.md)
 
-This guide covers all fork-specific features through release [v2.8.0](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.0). The upstream base is [Forceu/Gokapi at 88827deda9637ea1bc0706bf18f8d22343814fce](https://github.com/Forceu/Gokapi/commit/88827deda9637ea1bc0706bf18f8d22343814fce) (application version 2.2.5-dev). For common features such as initial setup, file sharing, storage, users, roles and REST API, consult the [upstream documentation](https://gokapi.readthedocs.io/en/stable/) together with these fork-specific guides.
+This guide covers all fork-specific features through release [v2.8.1](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.1). The upstream base is [Forceu/Gokapi at 0ff1dd9666cd7cc725ca7bb10162cdccee8cddfc](https://github.com/Forceu/Gokapi/commit/0ff1dd9666cd7cc725ca7bb10162cdccee8cddfc) (application version 2.2.5-dev). For common features such as initial setup, file sharing, storage, users, roles and REST API, consult the [upstream documentation](https://gokapi.readthedocs.io/en/stable/) together with these fork-specific guides.
 
 ## Guides
 
@@ -34,7 +34,7 @@ This guide covers all fork-specific features through release [v2.8.0](https://gi
 | Default root redirect | Upstream repository URL on fresh setup | Local login, with configurable destination and loop protection |
 | Docker releases | Upstream Docker Hub builds | Tested AMD64/ARM64 GHCR builds, immutable fork release tags and nightly upstream sync |
 
-Comparison against the [upstream base commit](https://github.com/Forceu/Gokapi/commit/88827deda9637ea1bc0706bf18f8d22343814fce), whose application version is `2.2.5-dev`. It describes the features in [fork v2.8.0](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.0), not a claim about all future upstream versions.
+Comparison against the [upstream base commit](https://github.com/Forceu/Gokapi/commit/0ff1dd9666cd7cc725ca7bb10162cdccee8cddfc), whose application version is `2.2.5-dev`. It describes the features in [fork v2.8.1](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.1), not a claim about all future upstream versions.
 
 ## Compatibility and change history
 
@@ -50,5 +50,6 @@ Comparison against the [upstream base commit](https://github.com/Forceu/Gokapi/c
 | 2.7.1 | Canonical Account Security redirect after passkey operations (including TOTP confirmation) |
 | 2.7.2 | Fresh setup defaults to local login; fork-aware cache busting for versioned frontend assets |
 | 2.8.0 | Instance themes, background uploads and live preview; synchronized file replacement/expired-file cleanup; release names without fork suffix |
+| 2.8.1 | Deleting a user with uploads requires `PERM_DELETE`, even when keeping the files. |
 
 The [GitHub releases](https://github.com/erathaowl/Gokapi/releases) and [upstream comparison](https://github.com/erathaowl/Gokapi/compare/Forceu:master...erathaowl:master) provide source history. The upstream project retains its own versioning and development roadmap.

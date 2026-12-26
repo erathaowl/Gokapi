@@ -9,7 +9,7 @@ Use the fork image, not the upstream Docker Hub image. For reproducible deployme
 ```yaml
 services:
   gokapi:
-    image: ghcr.io/erathaowl/gokapi:v2.8.0
+    image: ghcr.io/erathaowl/gokapi:v2.8.1
     restart: unless-stopped
     ports:
       - "127.0.0.1:53842:53842"

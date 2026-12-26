@@ -28,7 +28,7 @@ The fork is independently versioned. The web footer displays the fork version; A
 | Default root redirect | Upstream repository URL on fresh setup | Local login, with configurable destination and loop protection |
 | Docker releases | Upstream Docker Hub builds | Tested AMD64/ARM64 GHCR builds, immutable fork release tags and nightly upstream sync |
 
-Comparison against the [upstream base commit](https://github.com/Forceu/Gokapi/commit/88827deda9637ea1bc0706bf18f8d22343814fce), whose application version is `2.2.5-dev`. It describes the features in [fork v2.8.0](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.0), not a claim about all future upstream versions.
+Comparison against the [upstream base commit](https://github.com/Forceu/Gokapi/commit/0ff1dd9666cd7cc725ca7bb10162cdccee8cddfc), whose application version is `2.2.5-dev`. It describes the features in [fork v2.8.1](https://github.com/erathaowl/Gokapi/releases/tag/v2.8.1), not a claim about all future upstream versions.
 
 ## Quick start
 
@@ -61,7 +61,7 @@ docker compose up -d
 
 Visit http://localhost:53842/setup to complete initial setup. For remote use, terminate TLS at a trusted reverse proxy and configure the public Server URL to match the browser-facing HTTPS URL. Native TOTP needs HTTPS; native passkeys also need a hostname. Do not publish the unencrypted backend.
 
-To pin the exact current release, use `ghcr.io/erathaowl/gokapi:v2.8.0`. Keep both persistent volumes and the database. Read the [upgrade and rollback precautions](docs/fork-deployment.md#upgrading-an-existing-installation) before switching from upstream or an older fork.
+To pin the exact current release, use `ghcr.io/erathaowl/gokapi:v2.8.1`. Keep both persistent volumes and the database. Read the [upgrade and rollback precautions](docs/fork-deployment.md#upgrading-an-existing-installation) before switching from upstream or an older fork.
 
 ## Fork features and settings
 
@@ -95,7 +95,7 @@ Set the instance name with `PublicName` in `config.json` and restart. New instal
 
 | Source | Published tags |
 | --- | --- |
-| Tested master | `latest`, current numeric version (e.g. `2.8.0`), `master`, `dev` |
+| Tested master | `latest`, current numeric version (e.g. `2.8.1`), `master`, `dev` |
 | First successful publication of a new version | Immutable `vX.Y.Z` and GitHub Release titled `Gokapi X.Y.Z` |
 | Feature branch | Sanitized branch name, e.g. `feature-instance-themes` |
 | Manual custom tag | Only the requested permitted tag |
