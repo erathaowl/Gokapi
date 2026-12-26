@@ -497,19 +497,30 @@ func TestUserChangeRankPermissions(t *testing.T) {
 func TestUserDelete(t *testing.T) {
 	const apiUrl = "/user/delete"
 	apiKey := testAuthorisation(t, apiUrl, models.ApiPermManageUsers)
+	user, ok := database.GetUser(apiKey.UserId)
+	test.IsEqualBool(t, ok, true)
+	user.GrantPermission(models.UserPermDeleteOtherUploads)
+	database.SaveUser(user, false)
 	testInvalidUserId(t, apiUrl, apiKey.Id, []test.Header{})
 	testDeleteUserCall(t, apiKey.Id, deleteUserCallModeDeleteFiles)
 	testDeleteUserCall(t, apiKey.Id, deleteUserCallModeKeepFiles)
 	testDeleteUserCall(t, apiKey.Id, deleteUserCallModeInvalidOperator)
+
+	user.RemovePermission(models.UserPermDeleteOtherUploads)
+	database.SaveUser(user, false)
+	testDeleteUserCall(t, apiKey.Id, deleteUserCallModeNoPermission)
+	testDeleteUserCall(t, apiKey.Id, deleteUserCallModeNoPermissionDeleteFiles)
 
 	defer test.ExpectPanic(t)
 	apiDeleteUser(nil, &paramAuthCreate{}, models.User{Id: 7}, apiKey)
 }
 
 const (
-	deleteUserCallModeDeleteFiles     = iota
-	deleteUserCallModeKeepFiles       = iota
-	deleteUserCallModeInvalidOperator = iota
+	deleteUserCallModeDeleteFiles             = iota
+	deleteUserCallModeKeepFiles               = iota
+	deleteUserCallModeInvalidOperator         = iota
+	deleteUserCallModeNoPermission            = iota
+	deleteUserCallModeNoPermissionDeleteFiles = iota
 )
 
 func testDeleteUserCall(t *testing.T, apiKey string, mode int) {
@@ -550,9 +561,9 @@ func testDeleteUserCall(t *testing.T, apiKey string, mode int) {
 
 	var deleteMetaFile string
 	switch mode {
-	case deleteUserCallModeDeleteFiles:
+	case deleteUserCallModeDeleteFiles, deleteUserCallModeNoPermissionDeleteFiles:
 		deleteMetaFile = "true"
-	case deleteUserCallModeKeepFiles:
+	case deleteUserCallModeKeepFiles, deleteUserCallModeNoPermission:
 		deleteMetaFile = "false"
 	case deleteUserCallModeInvalidOperator:
 		deleteMetaFile = "invalid"
@@ -567,9 +578,10 @@ func testDeleteUserCall(t *testing.T, apiKey string, mode int) {
 	}})
 	Process(w, r)
 
-	if mode == deleteUserCallModeInvalidOperator {
-		test.IsEqualInt(t, w.Code, 400)
-	} else {
+	switch mode {
+	case deleteUserCallModeDeleteFiles:
+		fallthrough
+	case deleteUserCallModeKeepFiles:
 		test.IsEqualInt(t, w.Code, 200)
 		_, ok = database.GetUser(retrievedUser.Id)
 		test.IsEqualBool(t, ok, false)
@@ -585,6 +597,23 @@ func testDeleteUserCall(t *testing.T, apiKey string, mode int) {
 		} else {
 			test.IsEqualBool(t, ok, false)
 		}
+	case deleteUserCallModeInvalidOperator:
+		test.IsEqualInt(t, w.Code, 400)
+		_, ok = database.GetUser(retrievedUser.Id)
+		test.IsEqualBool(t, ok, true)
+
+		database.DeleteMetaData(testFile.Id)
+		database.DeleteUser(retrievedUser.Id)
+	case deleteUserCallModeNoPermission, deleteUserCallModeNoPermissionDeleteFiles:
+		test.IsEqualInt(t, w.Code, 401)
+		file, exists := database.GetMetaDataById(testFile.Id)
+		test.IsEqualBool(t, exists, true)
+		test.IsEqualInt(t, file.UserId, retrievedUser.Id)
+		_, ok = database.GetUser(retrievedUser.Id)
+		test.IsEqualBool(t, ok, true)
+
+		database.DeleteMetaData(testFile.Id)
+		database.DeleteUser(retrievedUser.Id)
 	}
 
 }
